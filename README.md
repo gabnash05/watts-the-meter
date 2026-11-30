@@ -3,3 +3,34 @@
 A CSC173 intelligent systems project that reads a household utility meter from a phone photo. The user checks the predicted digits against the photographed display. Later, dated, verified readings and applicable rates will support usage tracking and an estimate of the bill at the end of the billing cycle.
 
 The first deliverable is a fine-tuned vision model evaluated on full photos, with electricity meters as the primary use case. The [product requirements and model plan](docs/PRD.md) describe the experiments, candidate datasets, diagrams and agreed evaluation criteria.
+
+## Local Python setup
+
+Install [uv](https://docs.astral.sh/uv/) and Python 3.12. From the repository root, run these PowerShell commands to keep the environment and package cache on the project drive.
+
+```powershell
+$env:UV_CACHE_DIR = Join-Path (Get-Location) '.local-data/uv-cache'
+uv sync --locked
+```
+
+In VS Code, select the project's `.venv/Scripts/python.exe` as the interpreter and notebook kernel. From a terminal, use `uv run python` to run scripts. For JupyterLab, run `uv sync --locked --extra lab` and then `uv run --locked --extra lab jupyter lab`.
+
+## Dataset workflow
+
+0. Explore the source datasets in the notebooks below.
+1. [Prepare the localization and digit-reading datasets](src/1-data-preparation/README.md).
+2. [Audit and review the prepared datasets](src/2-data-cleaning/README.md).
+3. [Train the detector and digit reader](src/3-training/README.md).
+4. [Review validation and held-out tests](src/4-validation/README.md).
+
+## Dataset exploration
+
+Run these notebooks with the project's Python environment. Each reads the local ZIP directly.
+
+| Notebook | Data folder |
+|---|---|
+| [Dryad word-wheel water meters](src/0-data-exploration/dryad-word-wheel-exploration.ipynb) | `.local-data/dryad/` |
+| [YUVA EB electricity meters](src/0-data-exploration/yuva-eb-exploration.ipynb) | `.local-data/yuva-eb/` |
+| [SIPL electricity meters](src/0-data-exploration/sipl-electricity-meter-exploration.ipynb) | `.local-data/sipl/` |
+| [EMR electricity meters](src/0-data-exploration/emr-exploration.ipynb) | `.local-data/emr/` |
+| [WattWise meter exports](src/0-data-exploration/wattwise-exploration.ipynb) | `.local-data/wattwise/` |
