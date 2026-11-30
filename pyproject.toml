@@ -1,0 +1,16 @@
+[project]
+name = "watts-the-meter"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "ipykernel",
+    "matplotlib",
+    "numpy",
+    "pillow",
+]
+
+[project.optional-dependencies]
+lab = ["jupyterlab"]
+
+[tool.uv]
+package = false
