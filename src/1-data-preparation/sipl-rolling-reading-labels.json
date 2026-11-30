@@ -1,0 +1,134 @@
+{
+  "source": {
+    "name": "SIPL Electricity Meter v4, Roboflow COCO export",
+    "url": "https://universe.roboflow.com/sipl/electricity-meter-lpx08/dataset/4",
+    "license": "CC BY 4.0",
+    "archive_sha256": "881fbfdb086c63298df477909e7d1753387fe9632943d89350dbe986e6953ba2"
+  },
+  "provenance": "Manual digit corrections supplied by the project owner during review of the notebook gallery. Original publisher splits are retained.",
+  "label_scope": "Visible wheel digit strings. No decimal point was inferred. Null excludes the photo from supervised digit reading. Localization labels are unchanged.",
+  "entries": [
+    {
+      "split": "train",
+      "image_id": 6,
+      "source_digits": "694",
+      "reading": null,
+      "wheel_in_transition": false,
+      "reason": "Unresolved gaps",
+      "observed_pattern": "6-94--"
+    },
+    {
+      "split": "train",
+      "image_id": 9,
+      "source_digits": "00001",
+      "reading": "000014",
+      "wheel_in_transition": false,
+      "reason": "User supplied the missing last digit"
+    },
+    {
+      "split": "train",
+      "image_id": 21,
+      "source_digits": "3489",
+      "reading": "34893",
+      "wheel_in_transition": false,
+      "reason": "User supplied the missing last digit"
+    },
+    {
+      "split": "train",
+      "image_id": 31,
+      "source_digits": "0894",
+      "reading": "08944",
+      "wheel_in_transition": true,
+      "reason": "User read the last wheel in transition"
+    },
+    {
+      "split": "train",
+      "image_id": 38,
+      "source_digits": "03934",
+      "reading": "039345",
+      "wheel_in_transition": true,
+      "reason": "User read the last wheel in transition"
+    },
+    {
+      "split": "train",
+      "image_id": 42,
+      "source_digits": "3507",
+      "reading": "35073",
+      "wheel_in_transition": true,
+      "reason": "User read the last wheel in transition"
+    },
+    {
+      "split": "train",
+      "image_id": 43,
+      "source_digits": "6238",
+      "reading": null,
+      "wheel_in_transition": true,
+      "reason": "Last wheel in transition could not be resolved"
+    },
+    {
+      "split": "train",
+      "image_id": 45,
+      "source_digits": "66238",
+      "reading": "662387",
+      "wheel_in_transition": true,
+      "reason": "User read the last wheel in transition"
+    },
+    {
+      "split": "train",
+      "image_id": 52,
+      "source_digits": "19057",
+      "reading": "190576",
+      "wheel_in_transition": true,
+      "reason": "User read the last wheel in transition"
+    },
+    {
+      "split": "valid",
+      "image_id": 3,
+      "source_digits": "3968",
+      "reading": "39682",
+      "wheel_in_transition": true,
+      "reason": "User read the last wheel in transition"
+    },
+    {
+      "split": "valid",
+      "image_id": 7,
+      "source_digits": "219",
+      "reading": null,
+      "wheel_in_transition": true,
+      "reason": "Unresolved gaps and wheels in transition",
+      "observed_pattern": "2-1--9"
+    },
+    {
+      "split": "valid",
+      "image_id": 17,
+      "source_digits": "88261",
+      "reading": "882619",
+      "wheel_in_transition": false,
+      "reason": "User supplied the missing last digit"
+    },
+    {
+      "split": "valid",
+      "image_id": 18,
+      "source_digits": "74762",
+      "reading": null,
+      "wheel_in_transition": true,
+      "reason": "Last wheel in transition could not be resolved"
+    },
+    {
+      "split": "test",
+      "image_id": 4,
+      "source_digits": "00052",
+      "reading": "000052",
+      "wheel_in_transition": false,
+      "reason": "User supplied the missing leading zero"
+    },
+    {
+      "split": "test",
+      "image_id": 6,
+      "source_digits": "2569",
+      "reading": "25695",
+      "wheel_in_transition": true,
+      "reason": "User read the last wheel in transition"
+    }
+  ]
+}
