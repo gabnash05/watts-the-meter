@@ -1,6 +1,6 @@
 # Validate and test the meter models
 
-The evaluation scripts read completed checkpoints from the [training stage](../3-training/README.md). They write benchmark results, per-image predictions, and model choices under .local-data/validation/ on E:. The [validation notebook](review-validation.ipynb) opens the saved reference results. Its cells display reports and images. Use the scripts to run a new comparison.
+The evaluation scripts read completed checkpoints from the [training stage](../3-training/README.md). They write benchmark results, per-image predictions, and model choices under .local-data/validation/ on E:. The [validation notebook](review-validation.ipynb) opens the saved reference results. Its cells display reports and images. Use the scripts to run a new comparison. Start with **Guided examples from validation and test** for labeled windows, predicted boxes, and side-by-side OCR successes and mistakes.
 
 ## Run electricity validation
 
