@@ -13,11 +13,11 @@ $review = Join-Path (Get-Location) '.local-data/validation/my-run'
 $det = Join-Path $base 'detector-env/Scripts/python.exe'
 $rec = Join-Path $base 'reader-env/Scripts/python.exe'
 
-& $det src/4-validation/validate_detector.py compare --output $review
-& $rec src/4-validation/validate_reader.py compare --output $review
-& $det src/4-validation/validate_detector.py pair-valid --output $review
-& $rec src/4-validation/validate_reader.py pair-valid --output $review
-.\.venv\Scripts\python.exe src/4-validation/check_reports.py --output $review
+& $det src-v1/4-validation/validate_detector.py compare --output $review
+& $rec src-v1/4-validation/validate_reader.py compare --output $review
+& $det src-v1/4-validation/validate_detector.py pair-valid --output $review
+& $rec src-v1/4-validation/validate_reader.py pair-valid --output $review
+.\.venv\Scripts\python.exe src-v1/4-validation/check_reports.py --output $review
 ```
 
 The detector comparison uses identical electricity validation photos. It selects by recall at IoU 0.5 and confidence 0.25, then by reference crop coverage if recall ties. The reader comparison scores the stock recognizer and the tuned checkpoint on the same manual crops. It selects by exact digit-string accuracy, then by fewer character errors. If both tie, it keeps the stock reader.
@@ -25,9 +25,9 @@ The detector comparison uses identical electricity validation photos. It selects
 ## Run the held-out test after review
 
 ```powershell
-& $det src/4-validation/validate_detector.py pair-test --output $review
-& $rec src/4-validation/validate_reader.py pair-test --output $review
-.\.venv\Scripts\python.exe src/4-validation/check_reports.py --output $review --include-test
+& $det src-v1/4-validation/validate_detector.py pair-test --output $review
+& $rec src-v1/4-validation/validate_reader.py pair-test --output $review
+.\.venv\Scripts\python.exe src-v1/4-validation/check_reports.py --output $review --include-test
 ```
 
 The same selected reader scores original-resolution full frames, manual crops, and detector crops. A detector miss is an end-to-end error. Test results include 27 verified readings, two from rolling electricity meters.

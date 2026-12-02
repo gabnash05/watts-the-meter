@@ -37,19 +37,19 @@ Use the root project Python to export the training inputs if they are missing. T
 ```powershell
 $env:WATTS_TRAINING_RUNS = Join-Path $base 'my-run'
 if (-not (Test-Path -LiteralPath "$base/inputs/summary.json")) {
-    .\.venv\Scripts\python.exe src/3-training/prepare_inputs.py
+    .\.venv\Scripts\python.exe src-v1/3-training/prepare_inputs.py
 }
-& $det src/3-training/train_detector.py probe
-& $rec src/3-training/train_reader.py probe
-& $det src/3-training/train_detector.py smoke
-& $rec src/3-training/train_reader.py smoke
+& $det src-v1/3-training/train_detector.py probe
+& $rec src-v1/3-training/train_reader.py probe
+& $det src-v1/3-training/train_detector.py smoke
+& $rec src-v1/3-training/train_reader.py smoke
 ```
 
 The detector smoke test starts at 640 px and batch 2, then probes batch 4 when the first run passes. The reader smoke uses 24 training crops. Run the full jobs sequentially after the smoke tests pass.
 
 ```powershell
-& $det src/3-training/train_detector.py train
-& $rec src/3-training/train_reader.py train
+& $det src-v1/3-training/train_detector.py train
+& $rec src-v1/3-training/train_reader.py train
 ```
 
 The trainers use their validation splits for checkpoint selection during fitting. PaddleOCR's pinned Windows loader skips its final validation batch, so the trainer appends a disposable batch and scores all 26 real crops. The separate [validation stage](../4-validation/README.md) runs model comparisons and the held-out benchmark.

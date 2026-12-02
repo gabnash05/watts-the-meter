@@ -18,10 +18,10 @@ In VS Code, select the project's `.venv/Scripts/python.exe` as the interpreter a
 ## Dataset workflow
 
 0. Explore the source datasets in the notebooks below.
-1. [Prepare the localization and digit-reading datasets](src/1-data-preparation/README.md).
-2. [Audit and review the prepared datasets](src/2-data-cleaning/README.md).
-3. [Train the detector and digit reader](src/3-training/README.md).
-4. [Review validation and held-out tests](src/4-validation/README.md).
+1. [Prepare the localization and digit-reading datasets](src-v1/1-data-preparation/README.md).
+2. [Audit and review the prepared datasets](src-v1/2-data-cleaning/README.md).
+3. [Train the detector and digit reader](src-v1/3-training/README.md).
+4. [Review validation and held-out tests](src-v1/4-validation/README.md).
 
 ## Dataset exploration
 
@@ -29,8 +29,8 @@ Run these notebooks with the project's Python environment. Each reads the local 
 
 | Notebook | Data folder |
 |---|---|
-| [Dryad word-wheel water meters](src/0-data-exploration/dryad-word-wheel-exploration.ipynb) | `.local-data/dryad/` |
-| [YUVA EB electricity meters](src/0-data-exploration/yuva-eb-exploration.ipynb) | `.local-data/yuva-eb/` |
-| [SIPL electricity meters](src/0-data-exploration/sipl-electricity-meter-exploration.ipynb) | `.local-data/sipl/` |
-| [EMR electricity meters](src/0-data-exploration/emr-exploration.ipynb) | `.local-data/emr/` |
-| [WattWise meter exports](src/0-data-exploration/wattwise-exploration.ipynb) | `.local-data/wattwise/` |
+| [Dryad word-wheel water meters](src-v1/0-data-exploration/dryad-word-wheel-exploration.ipynb) | `.local-data/dryad/` |
+| [YUVA EB electricity meters](src-v1/0-data-exploration/yuva-eb-exploration.ipynb) | `.local-data/yuva-eb/` |
+| [SIPL electricity meters](src-v1/0-data-exploration/sipl-electricity-meter-exploration.ipynb) | `.local-data/sipl/` |
+| [EMR electricity meters](src-v1/0-data-exploration/emr-exploration.ipynb) | `.local-data/emr/` |
+| [WattWise meter exports](src-v1/0-data-exploration/wattwise-exploration.ipynb) | `.local-data/wattwise/` |

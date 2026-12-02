@@ -45,12 +45,12 @@ Report detector results by source and reader exact-match results separately for 
 Run from the project root with the existing Python environment. These first commands audit or build bounded samples.
 
 ```powershell
-.\.venv\Scripts\python.exe .\src\1-data-preparation\prepare_localization.py --dry-run
-.\.venv\Scripts\python.exe .\src\1-data-preparation\prepare_reading.py --dry-run
-.\.venv\Scripts\python.exe .\src\1-data-preparation\prepare_localization.py --limit-per-source-split 7
-.\.venv\Scripts\python.exe .\src\1-data-preparation\prepare_reading.py --limit-per-source-split 7
-.\.venv\Scripts\python.exe .\src\1-data-preparation\prepare_reading.py --electricity-only --limit-per-source-split 7
-.\.venv\Scripts\python.exe -m unittest discover -s src/1-data-preparation -p "test_*.py" -v
+.\.venv\Scripts\python.exe .\src-v1\1-data-preparation\prepare_localization.py --dry-run
+.\.venv\Scripts\python.exe .\src-v1\1-data-preparation\prepare_reading.py --dry-run
+.\.venv\Scripts\python.exe .\src-v1\1-data-preparation\prepare_localization.py --limit-per-source-split 7
+.\.venv\Scripts\python.exe .\src-v1\1-data-preparation\prepare_reading.py --limit-per-source-split 7
+.\.venv\Scripts\python.exe .\src-v1\1-data-preparation\prepare_reading.py --electricity-only --limit-per-source-split 7
+.\.venv\Scripts\python.exe -m unittest discover -s src-v1/1-data-preparation -p "test_*.py" -v
 ```
 
 When ready for a full export, run the corresponding builder without `--dry-run` or `--limit-per-source-split`. The default destinations under `.local-data/prepared` are `localization` and `reading-digits`. The electricity-only comparison writes to `reading-digits-electricity-only`. Bounded output names end in `-sample`. Use `--output` with a fresh directory for repeat runs. Use `--data-root` to point to a different archive root.
@@ -74,7 +74,7 @@ See the [dataset cleaning guide](../2-data-cleaning/README.md) for the audit, re
 The electricity-only detector is the baseline. The variant adds 448 seed-selected Dryad detection training photos by default. With the current 673 cleaned electricity training photos, this keeps the Dryad share just under 40%. If the electricity count changes, set the Dryad cap to the floor of two-thirds of the cleaned electricity training count. Each mask is paired with its source photo and converted to the tight rectangle around the register. The builder checks mask dimensions, excludes unusable or duplicate pairs, and records the original mask and challenge flags in the manifest. Validation and test retain their electricity-only assignments.
 
 ```powershell
-.\.venv\Scripts\python.exe .\src\1-data-preparation\prepare_localization.py --include-dryad
+.\.venv\Scripts\python.exe .\src-v1\1-data-preparation\prepare_localization.py --include-dryad
 ```
 
 This writes `.local-data/prepared/localization-dryad`. Use `--dryad-count` to override the default for a fresh export. See the [cleaning guide](../2-data-cleaning/README.md) to apply the existing electricity review to the variant.
