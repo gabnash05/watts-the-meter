@@ -15,7 +15,11 @@ uv sync --locked
 
 In VS Code, select the project's `.venv/Scripts/python.exe` as the interpreter and notebook kernel. From a terminal, use `uv run python` to run scripts. For JupyterLab, run `uv sync --locked --extra lab` and then `uv run --locked --extra lab jupyter lab`.
 
-## Dataset workflow
+## Dryad-only detector and reader (v2)
+
+[Run the Dryad detection and reading workflow](src-v2/README.md) to fine-tune YOLO11n for register localization and PP-OCRv5 for digit recognition.
+
+## Original electricity workflow (v1)
 
 0. Explore the source datasets in the notebooks below.
 1. [Prepare the localization and digit-reading datasets](src-v1/1-data-preparation/README.md).
