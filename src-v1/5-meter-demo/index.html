@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'">
+  <title>Watt's the Meter?</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f4f1ea; color: #202e2a; font: 1rem/1.55 system-ui, sans-serif; }
+    main { max-width: 66rem; margin: 0 auto; padding: clamp(1.25rem, 5vw, 4rem); }
+    h1 { font-family: Georgia, serif; font-size: clamp(2.4rem, 7vw, 4.8rem); line-height: 1.05; margin: 0 0 .65rem; }
+    h2 { font-size: 1.2rem; margin: 0 0 .5rem; }
+    p { margin: .45rem 0; }
+    label { display: block; font-weight: 650; margin-bottom: .35rem; }
+    form, article { background: #fffefa; border: 1px solid #d6dad1; border-radius: .9rem; padding: clamp(1rem, 3vw, 1.75rem); margin-top: 1.5rem; }
+    .fields, .images { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+    input, select, button { font: inherit; color: inherit; }
+    input, select { width: 100%; padding: .55rem; border: 1px solid #a0ada2; border-radius: .35rem; background: white; }
+    button { border: 0; border-radius: .35rem; background: #1f5848; color: white; padding: .55rem 1.25rem; font-weight: 700; cursor: pointer; margin-top: 1rem; }
+    button:disabled { opacity: .65; cursor: wait; }
+    :focus-visible { outline: 3px solid #1d7160; outline-offset: 3px; }
+    small, figcaption { color: #4d5c53; }
+    #status { min-height: 1.55em; margin-top: .8rem; }
+    #reading { font: 700 clamp(1.8rem, 8vw, 3.6rem)/1.2 ui-monospace, monospace; overflow-wrap: anywhere; }
+    .images { margin-top: 1.25rem; }
+    figure { margin: 0; min-width: 0; }
+    img { display: block; width: 100%; max-height: 29rem; object-fit: contain; background: #ecefe9; border-radius: .45rem; margin-bottom: .5rem; }
+    img[hidden] { display: none; }
+    details { margin-top: 1.1rem; }
+    summary { cursor: pointer; font-weight: 650; }
+    #expected { width: 7rem; }
+    #picker { position: relative; width: min(100%, calc(62vh * var(--photo-ratio, 1))); touch-action: none; user-select: none; line-height: 0; }
+    #picker img { max-height: none; margin: 0; border-radius: 0; cursor: crosshair; }
+    #selection { position: absolute; border: 2px solid #ffb954; box-shadow: 0 0 0 1px #402e0e; pointer-events: none; }
+    #clear-crop { margin: 0 0 .5rem; padding: .25rem .65rem; }
+    #comparison { overflow-wrap: anywhere; }
+    @media (max-width: 38rem) { .fields, .images { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Watt's the Meter?</h1>
+  <p>Upload a full meter photo to see the reading and where the models looked.</p>
+  <form id="upload-form">
+    <div class="fields">
+      <div>
+        <label for="photo">Meter photo</label>
+        <input id="photo" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" aria-describedby="photo-help" required>
+        <small id="photo-help">JPEG, PNG, or WebP, up to 20 MiB.</small>
+      </div>
+      <div>
+        <label for="decimals">Decimal places</label>
+        <select id="decimals" aria-describedby="decimal-help">
+          <option value="">Unspecified · show raw digits</option>
+          <option value="0">0 · whole number</option>
+          <option value="1">1 · tenths</option>
+          <option value="2">2 · hundredths</option>
+          <option value="3">3 · thousandths</option>
+        </select>
+        <small id="decimal-help">Choose a value only if you know where this meter puts its decimal.</small>
+      </div>
+    </div>
+    <details id="choose-region" hidden>
+      <summary>Choose the reading window manually</summary>
+      <p>Drag a box around just the digits of the meter you want to read.</p>
+      <button id="clear-crop" type="button">Use automatic detection</button>
+      <div>
+        <div id="picker">
+          <img id="picker-photo" alt="Uploaded photo for selecting a meter window" draggable="false">
+          <span id="selection" hidden></span>
+        </div>
+      </div>
+    </details>
+    <p>
+      <label for="expected">Expected digits (optional)</label>
+      <input id="expected" type="number" min="1" max="16" step="1" inputmode="numeric" aria-describedby="count-help">
+      <small id="count-help">Count all wheels, including any fractional wheel in your crop.</small>
+    </p>
+    <button id="submit" type="submit">Read meter</button>
+    <p id="status" role="status"></p>
+  </form>
+  <article id="result" aria-labelledby="result-heading" hidden>
+    <h2 id="result-heading">Predicted reading</h2>
+    <p id="reading"></p>
+    <p id="details"></p>
+    <p id="comparison" hidden></p>
+    <small id="scores"></small>
+    <div class="images">
+      <figure>
+        <img id="full" alt="Uploaded meter photo showing the detected reading window when found">
+        <figcaption id="full-caption"></figcaption>
+      </figure>
+      <figure id="crop-figure" hidden>
+        <img id="crop" alt="Meter display crop sent to the digit reader">
+        <figcaption>Crop given to the digit reader</figcaption>
+      </figure>
+    </div>
+  </article>
+</main>
+<script>
+  const byId = (id) => document.getElementById(id);
+  const form = byId("upload-form");
+  const result = byId("result");
+  const status = byId("status");
+  const fileInput = byId("photo");
+  const photo = byId("picker-photo");
+  const picker = byId("picker");
+  const outline = byId("selection");
+  const submit = byId("submit");
+  const score = (value) => value === null ? "—" : value.toFixed(3);
+  let previewUrl = null;
+  let crop = null;
+  let dragStart = null;
+  let automatic = null;
+
+  function setCrop(box) {
+    crop = box;
+    outline.hidden = box === null;
+    submit.textContent = box ? "Read selected window" : "Read meter";
+    if (box) {
+      const [left, top, right, bottom] = box;
+      outline.style.left = 100 * left + "%";
+      outline.style.top = 100 * top + "%";
+      outline.style.width = 100 * (right - left) + "%";
+      outline.style.height = 100 * (bottom - top) + "%";
+    }
+  }
+
+  fileInput.addEventListener("change", () => {
+    setCrop(null);
+    automatic = null;
+    result.hidden = true;
+    status.textContent = "";
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = fileInput.files[0] ? URL.createObjectURL(fileInput.files[0]) : null;
+    if (previewUrl) photo.src = previewUrl;
+    else photo.removeAttribute("src");
+    byId("choose-region").hidden = !previewUrl;
+  });
+  photo.addEventListener("load", () => {
+    picker.style.setProperty("--photo-ratio", photo.naturalWidth / photo.naturalHeight);
+  });
+  byId("clear-crop").addEventListener("click", () => setCrop(null));
+
+  function point(event) {
+    const rect = photo.getBoundingClientRect();
+    const limit = (value) => Math.min(1, Math.max(0, value));
+    return [limit((event.clientX - rect.left) / rect.width),
+            limit((event.clientY - rect.top) / rect.height)];
+  }
+
+  picker.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || !event.isPrimary || !photo.naturalWidth) return;
+    dragStart = point(event);
+    picker.setPointerCapture(event.pointerId);
+  });
+  picker.addEventListener("pointermove", (event) => {
+    if (!event.isPrimary || !dragStart) return;
+    const [x, y] = point(event);
+    const [startX, startY] = dragStart;
+    const valid = Math.abs(x - startX) * photo.clientWidth >= 4 &&
+        Math.abs(y - startY) * photo.clientHeight >= 4;
+    setCrop(valid ? [Math.min(x, startX), Math.min(y, startY),
+                     Math.max(x, startX), Math.max(y, startY)] : null);
+  });
+  picker.addEventListener("pointerup", (event) => { if (event.isPrimary) dragStart = null; });
+  picker.addEventListener("pointercancel", (event) => {
+    if (event.isPrimary) {
+      dragStart = null;
+      setCrop(null);
+    }
+  });
+
+  function render(reading, expected) {
+    const manual = reading.crop_source === "manual";
+    const countMismatch = reading.digits && expected && reading.digits.length !== expected;
+    byId("result-heading").textContent = manual ? "Reading from selected window" : "Automatic reading";
+    byId("reading").textContent = countMismatch ? "Needs review"
+      : reading.formatted ?? reading.digits ?? "No reading";
+    const notes = {
+      ok: "Check the prediction against the display.",
+      no_window: "No reading window found. Try a closer photo or enter the reading manually.",
+      unreadable: "The reader did not return a digit string. Try a clearer photo or enter the reading manually.",
+    };
+    const detail = [countMismatch
+      ? `Expected ${expected} digits but OCR returned ${reading.digits.length}. Check the crop and read the meter manually.`
+      : notes[reading.status]];
+    if (countMismatch || reading.formatted !== null) detail.push("Raw digits: " + reading.digits);
+    if (reading.status === "unreadable" && reading.ocr_text) detail.push("Reader output: " + reading.ocr_text);
+    byId("details").textContent = detail.join(" ");
+    byId("comparison").hidden = !manual || automatic === null;
+    if (manual && automatic !== null) {
+      byId("comparison").textContent = "Automatic crop OCR: " + (automatic.digits ?? "No digit string")
+        + " · Selected crop OCR: " + (reading.digits ?? "No digit string");
+    }
+    const detector = manual ? "" : "Detector " + score(reading.detector_score)
+      + " (" + reading.detector_seconds + " s) · ";
+    const reader = reading.reader_seconds === null ? "Reader —"
+      : "Reader " + score(reading.reader_score) + " (" + reading.reader_seconds + " s)";
+    byId("scores").textContent = detector + reader + " · " + reading.elapsed_seconds + " s elapsed";
+    byId("full").src = reading.photo_preview;
+    byId("full-caption").textContent = reading.box
+      ? (manual ? "Your selected window in orange" : "Detected window in orange") : "Uploaded photo";
+    byId("crop-figure").hidden = !reading.crop_preview;
+    if (reading.crop_preview) byId("crop").src = reading.crop_preview;
+    else byId("crop").removeAttribute("src");
+    result.hidden = false;
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const file = fileInput.files[0];
+    if (!file) return;
+    result.hidden = true;
+    submit.disabled = true;
+    fileInput.disabled = true;
+    status.textContent = "Reading the photo…";
+    try {
+      const query = new URLSearchParams({decimals: byId("decimals").value});
+      if (crop) query.set("crop", crop.join(","));
+      const expected = Number(byId("expected").value);
+      const response = await fetch("/read?" + query, {method: "POST", body: file});
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error);
+      if (body.crop_source === "detector") automatic = body;
+      render(body, expected);
+      status.textContent = "Photo processed.";
+    } catch (error) {
+      status.textContent = error.message || "The photo could not be read.";
+    } finally {
+      submit.disabled = false;
+      fileInput.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>

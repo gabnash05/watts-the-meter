@@ -22,6 +22,7 @@ In VS Code, select the project's `.venv/Scripts/python.exe` as the interpreter a
 2. [Audit and review the prepared datasets](src-v1/2-data-cleaning/README.md).
 3. [Train the detector and digit reader](src-v1/3-training/README.md).
 4. [Review validation and held-out tests](src-v1/4-validation/README.md).
+5. [Try the meter reader with your own photos](src-v1/5-meter-demo/README.md).
 
 ## Dataset exploration
 
