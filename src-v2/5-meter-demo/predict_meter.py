@@ -69,6 +69,13 @@ def locate(photo, report):
         return read_json(output)
 
 
+def detected_bounds(box, size):
+    left, top, right, bottom = box
+    width, height = size
+    return (max(0, math.floor(left)), max(0, math.floor(top)),
+            min(width, math.ceil(right)), min(height, math.ceil(bottom)))
+
+
 def predict_photo(image, validation, detector_report, expected_wheels=None, box=None, already_cropped=False):
     if box is not None or already_cropped:
         crop = open_crop(image, box)
@@ -78,9 +85,7 @@ def predict_photo(image, validation, detector_report, expected_wheels=None, box=
     photo = open_crop(image)
     detection = locate(photo, detector_report)
     if detection is not None:
-        left, top, right, bottom = detection["box"]
-        bounds = (max(0, math.floor(left)), max(0, math.floor(top)),
-                  min(photo.width, math.ceil(right)), min(photo.height, math.ceil(bottom)))
+        bounds = detected_bounds(detection["box"], photo.size)
         if bounds[0] < bounds[2] and bounds[1] < bounds[3]:
             crop = photo.crop(bounds)
             result = predict(crop, validation, expected_wheels)
