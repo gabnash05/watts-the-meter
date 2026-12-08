@@ -1,0 +1,57 @@
+::selection { background: var(--accent); color: var(--on-accent); }
+.masthead { max-width: 1280px; margin: auto; padding: 20px 40px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--border); }
+.wordmark { display: flex; align-items: center; gap: 12px; padding: 0; color: var(--fg); background: transparent; font-size: 19px; font-weight: 700; letter-spacing: -.035em; text-align: left; }
+.brand-mark { width: 44px; min-width: 44px; height: 44px; display: grid; place-items: center; border: 2px solid var(--fg); border-radius: var(--radius); background: var(--housing); box-shadow: var(--shadow-inset); }
+.brand-mark .icon { width: 26px; height: 26px; }
+.settings-link { padding-right: 0; }
+.workspace { max-width: 1280px; margin: auto; min-height: calc(100dvh - 85px); display: grid; grid-template-columns: 220px minmax(0, 1fr); }
+.sidebar { padding: 40px 24px 40px 40px; border-right: 1px solid var(--border); }
+.sidebar nav { display: grid; gap: 8px; }
+.nav-item { min-height: 48px; padding: 8px 12px; background: transparent; border: 1px solid transparent; border-radius: var(--radius); color: var(--muted); font-size: 14px; text-align: left; }
+.nav-item:hover:not(:disabled) { color: var(--fg); border-color: var(--control-border); }
+.nav-item[aria-current=page] { background: var(--housing); color: var(--fg); border-color: var(--border); box-shadow: var(--shadow-inset); font-weight: 650; }
+#screen { padding: 40px; min-width: 0; container-type: inline-size; }
+#screen:focus { outline: none; }
+#screen > .status, .startup { margin-bottom: 20px; }
+.screen-heading { margin-bottom: 28px; }
+.screen-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(250px, .85fr); gap: 28px; align-items: start; }
+.camera-photo { min-height: 0; aspect-ratio: 4 / 3; background: oklch(.21 .011 95); border-radius: 4px; overflow: hidden; }
+.camera-photo video { height: 100%; max-height: none; position: absolute; inset: 0; }
+.viewfinder-idle { display: grid; place-items: center; color: var(--border); }
+.viewfinder-idle .icon { width: 38px; height: 38px; }
+.busy-panel { position: absolute; inset: 0; display: grid; place-content: center; background: var(--bezel); color: var(--on-dark); }
+.capture-actions { display: grid; gap: 12px; }
+.capture-actions .primary { min-height: 56px; }
+.photo-caption { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; }
+.photo-preview img { max-height: 400px; object-fit: contain; }
+.self-start { justify-self: start; }
+.forecast-top { display: flex; align-items: end; justify-content: space-between; gap: 16px; }
+.forecast-top > .field { min-width: min(100%, 250px); }
+.forecast-top .utility-switch { min-width: min(100%, 250px); }
+.chart-panel { padding: 24px; }
+.empty p { margin: 0; }
+.setup-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.zoom { margin-bottom: 16px; flex-wrap: wrap; }
+.zoom .btn { min-width: 48px; padding-inline: 0; }
+.crop-viewport { overflow: auto; max-height: min(48dvh, 500px); overscroll-behavior: contain; margin: 0 0 16px; border-radius: var(--radius); }
+.crop-stage { margin: 0; touch-action: auto; }
+.crop-box { min-width: 0; min-height: 0; }
+.crop-box:focus-visible { outline-color: var(--accent); outline-offset: 1px; }
+dialog > .status { margin-bottom: 12px; }
+@container (max-width: 620px) { .screen-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; } .forecast-top { align-items: stretch; flex-direction: column; } }
+@media (max-width: 1050px) { .workspace { grid-template-columns: 180px minmax(0, 1fr); } .sidebar { padding: 32px 16px 32px 24px; } #screen { padding: 32px 24px; } .masthead { padding: 20px 24px; } }
+@media (max-width: 700px) {
+  .masthead { padding: 12px 16px; }
+  .wordmark { font-size: 17px; gap: 8px; }
+  .workspace { display: block; min-height: 0; }
+  .sidebar { padding: 12px 16px 0; border: 0; }
+  .sidebar nav { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .nav-item { text-align: center; padding-inline: 4px; font-size: 13px; }
+  #screen { padding: 20px 16px max(24px, env(safe-area-inset-bottom)); }
+  .screen-heading { margin-bottom: 16px; }
+  .camera-frame { border-width: 6px; }
+  .camera-photo { max-height: 42dvh; }
+  .panel, .estimate { padding: 16px; }
+  .setup-grid { grid-template-columns: minmax(0, 1fr); }
+  dialog { padding: 16px; }
+}
