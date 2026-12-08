@@ -15,6 +15,12 @@ uv sync --locked
 
 In VS Code, select the project's `.venv/Scripts/python.exe` as the interpreter and notebook kernel. From a terminal, use `uv run python` to run scripts. For JupyterLab, run `uv sync --locked --extra lab` and then `uv run --locked --extra lab jupyter lab`.
 
+## Electricity and water model workflow (v3)
+
+[Prepare, train, evaluate, and run v3](src-v3/README.md) with PARSeq-Tiny and the locally selected register detector.
+
+[Prepare the v4 combined dataset and screen training recipes](src-v4/README.md) for the shared detector and wider-crop reader.
+
 ## Dryad-only detector and reader (v2)
 
 [Run the Dryad detection and reading workflow](src-v2/README.md) to fine-tune YOLO11n for register localization and PP-OCRv5 for digit recognition.
