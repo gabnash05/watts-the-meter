@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChoiceField } from './Fields'
 import { message, readLiveFrame, type Source } from './api'
-import { Icon, Notice, UtilitySwitch } from './ui'
+import { Icon, Notice, Sheet, UtilitySwitch } from './ui'
 
 import { names, type Result, type TestPhoto, type Utility } from './domain'
 import type { ReactNode } from 'react'
@@ -27,6 +27,7 @@ export function Scan({ ready, busy, preview, utility, onUtility, location, onRea
   const [camera, setCamera] = useState(false), [starting, setStarting] = useState(false)
   const [error, setError] = useState('')
   const [sample, setSample] = useState('')
+  const [viewPhoto, setViewPhoto] = useState<string>()
   const selectedPhoto = testPhotos?.find(photo => photo.id === sample)
   const [live, setLive] = useState(false)
   const [reading, setReading] = useState<LiveReading>()
@@ -155,7 +156,7 @@ export function Scan({ ready, busy, preview, utility, onUtility, location, onRea
   const size = reading?.result.size
   const digits = reading?.result.digits
 
-  return <section className="screen-grid">
+  return <section className={testPhotos?.length ? "screen-grid scan-with-dev" : "screen-grid"}>
     <div className="camera-frame" onDragOver={event => { if (ready) event.preventDefault() }} onDrop={event => {
       event.preventDefault()
       const file = event.dataTransfer.files[0]
@@ -174,7 +175,7 @@ export function Scan({ ready, busy, preview, utility, onUtility, location, onRea
         {busy && <div className="busy-panel scan-progress" role="status">Reading meter…</div>}
       </div>
       {camera && live && <div className="live-reading-strip">
-        <strong className="mono" aria-label="Predicted digits">{digits || '—'}</strong>
+        <strong className="mono" aria-label="Predicted digits"><span key={digits} className="live-digits">{digits || '—'}</span></strong>
         <span role="status">{liveError || (reading?.stable ? 'Reading stable' : digits ? 'Checking reading…'
           : box ? 'Reading digits…' : 'Point at the meter register')}</span>
       </div>}
@@ -200,21 +201,6 @@ export function Scan({ ready, busy, preview, utility, onUtility, location, onRea
         <button className="btn" disabled={!ready || starting} onClick={() => upload.current?.click()}>
           <Icon name="upload" />Upload photo
         </button>
-        {!!testPhotos?.length && <details>
-          <summary>Test photos</summary>
-          <div className="stack">
-            <ChoiceField label="Validation photo" value={sample} disabled={!ready || starting}
-              placeholder="Choose a photo"
-              options={testPhotos.map(photo => ({ value: photo.id, label: testPhotoLabel(photo) }))}
-              onChange={setSample}
-              renderPreview={id => <img key={id} src={'/api/sample/' + encodeURIComponent(id)} alt="" />} />
-            <button className="btn" disabled={!selectedPhoto || !ready || starting} onClick={() => {
-              if (!selectedPhoto) return
-              closeCamera()
-              onTestPhoto(selectedPhoto)
-            }}>Read test photo</button>
-          </div>
-        </details>}
         {[{ ref: cameraFile, capture: 'environment' as const }, { ref: upload }].map(({ ref, capture }) =>
           <input key={capture ?? 'upload'} ref={ref} hidden type="file" accept="image/jpeg,image/png,image/webp"
             capture={capture} onChange={event => {
@@ -224,5 +210,31 @@ export function Scan({ ready, busy, preview, utility, onUtility, location, onRea
             }} />)}
       </div>
     </div>
+    {!!testPhotos?.length && <aside className="dev-panel stack" aria-label="Dev mode test photos">
+      <span className="dev-label">Dev mode</span>
+      <details>
+          <summary>Test photos</summary>
+          <div className="stack">
+            <ChoiceField label="Validation photo" value={sample} disabled={!ready || starting}
+              placeholder="Choose a photo"
+              options={testPhotos.map(photo => ({ value: photo.id, label: testPhotoLabel(photo) }))}
+              onChange={setSample}
+              renderPreview={(id, dismiss) => <button type="button" className="sample-thumbnail"
+                aria-label="View sample photo full screen" onClick={() => { dismiss(); setViewPhoto(id) }}>
+                <img key={id} src={'/api/sample/' + encodeURIComponent(id)} alt="" />
+              </button>} />
+            {selectedPhoto && <button type="button" className="text-button self-start"
+              onClick={() => setViewPhoto(selectedPhoto.id)}>View photo</button>}
+            <button className="btn" disabled={!selectedPhoto || !ready || starting} onClick={() => {
+              if (!selectedPhoto) return
+              closeCamera()
+              onTestPhoto(selectedPhoto)
+            }}>Read test photo</button>
+          </div>
+      </details>
+    </aside>}
+    {viewPhoto && <Sheet title="Sample photo" className="image-viewer" onClose={() => setViewPhoto(undefined)}>
+      <img src={'/api/sample/' + encodeURIComponent(viewPhoto) + '?size=full'} alt={viewPhoto}/>
+    </Sheet>}
   </section>
 }

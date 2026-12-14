@@ -29,7 +29,7 @@ tempfile.tempdir = str(TEMP_DIR)
 for name in ("TEMP", "TMP", "TMPDIR"):
     os.environ[name] = str(TEMP_DIR)
 
-sys.path.insert(0, str(ROOT / "src-v1/5-meter-demo"))
+sys.path.insert(0, str(ROOT / "src/v1/5-meter-demo"))
 from predict_meter import MAX_BYTES, load_photo, preview
 from math import ceil, floor
 from PIL import Image
@@ -316,10 +316,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(404, {"error": "Test photo unavailable."})
             try:
                 image = load_photo(sample.path.read_bytes())
-                image.thumbnail((640, 640), Image.Resampling.LANCZOS)
-                with io.BytesIO() as thumbnail:
-                    image.save(thumbnail, format="JPEG", quality=85)
-                    return self.reply(200, thumbnail.getvalue(), "image/jpeg", "private, max-age=3600")
+                full_size = parse_qs(urlsplit(self.path).query).get("size") == ["full"]
+                if not full_size:
+                    image.thumbnail((640, 640), Image.Resampling.LANCZOS)
+                with io.BytesIO() as preview:
+                    image.save(preview, format="JPEG", quality=95 if full_size else 85)
+                    return self.reply(200, preview.getvalue(), "image/jpeg", "private, max-age=3600")
             except (OSError, ValueError):
                 return self.reply(404, {"error": "Test photo preview unavailable."})
         elif path == "/" or re.fullmatch(r"/assets/[A-Za-z0-9._-]+\.(?:css|js|woff2?)", path):

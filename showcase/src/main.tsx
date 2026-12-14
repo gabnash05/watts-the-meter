@@ -13,6 +13,7 @@ import './tokens.css'
 import './components.css'
 import './app.css'
 import './instrument.css'
+import './motion.css'
 
 type Screen = 'home' | 'scan' | 'review' | 'forecast'
 const routes: Screen[] = ['scan', 'review', 'forecast']
@@ -320,8 +321,11 @@ function App() {
             catch { setError('Couldn’t link this reading on this device.') }
           }} onAddHouse={() => setSheet('house')} onSave={saveBilling}
           onRecord={(date, value, recordId) => {
-            if (!selectedHouse) return
-            const reading = { id: recordId ?? id(), date, value, utility: forecastUtility, house: selectedHouse.id }
+            const existing = recordId ? data.readings.find(r => r.id === recordId) : undefined
+            if (recordId && !existing) return 'This reading is no longer available.'
+            if (!existing && !selectedHouse) return 'Select a house before adding a reading.'
+            const reading = existing ? { ...existing, date, value }
+              : { id: id(), date, value, utility: forecastUtility, house: selectedHouse!.id }
             const issue = readingOrderIssue(reading, data.readings)
             if (issue) return issue
             store({ ...data, readings: recordId ? data.readings.map(r => r.id === recordId ? reading : r)
@@ -331,7 +335,7 @@ function App() {
             go('forecast')
           }} onDelete={recordId => {
             const position = data.readings.findIndex(r =>
-              r.id === recordId && r.house === selectedHouse?.id && r.utility === forecastUtility)
+              r.id === recordId && (!r.house || r.house === selectedHouse?.id) && r.utility === forecastUtility)
             if (position < 0) return
             const reading = data.readings[position]
             store({ ...data, readings: data.readings.filter(r => r.id !== recordId) })

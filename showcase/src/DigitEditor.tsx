@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react'
 import * as Slider from '@radix-ui/react-slider'
 import { formatReading, splitReading, validReading, type ReadingDraft } from './domain'
 
-export function DigitEditor({ reading, unit, disabled, change }: {
+export function DigitEditor({ revision, reading, unit, disabled, change }: {
+  revision: number
   reading: ReadingDraft; unit: string; disabled: boolean; change: (reading: ReadingDraft) => void
 }) {
   const { value, syntheticZero } = reading
@@ -61,7 +62,7 @@ export function DigitEditor({ reading, unit, disabled, change }: {
           <button className={i >= split ? 'drum-face fractional' : 'drum-face'} type="button"
             aria-label={'Edit digit ' + (i + 1) + ', ' + digit} disabled={disabled}
             data-selected={selected || undefined} data-caret={caretSide} onClick={() => selectDigit(index)}>
-            <b key={digit}>{digit}</b>{i + 1 === split && split < digits.length && <i>.</i>}
+            <b key={revision} className="rolling-digit" style={{ animationDelay: Math.min(i, 7) * 11 + 'ms' }}><span key={digit}>{digit}</span></b>{i + 1 === split && split < digits.length && <i>.</i>}
           </button>
           <button aria-label={'Decrease digit ' + (i+1)} disabled={disabled} onClick={() => step(i,-1)}>▾</button>
         </div>})}

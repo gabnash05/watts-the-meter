@@ -23,7 +23,7 @@ def load(stage, model, key):
         finally:
             sys.path.insert(0, vendor)
 
-        sys.path.insert(0, str(ROOT / "src-v3"))
+        sys.path.insert(0, str(ROOT / "src/v3"))
         from models import Reader, open_rgb
 
         torch.set_num_threads(2)
@@ -44,7 +44,7 @@ def load(stage, model, key):
 
         return recognize, explain
 
-    sys.path.insert(0, str(ROOT / "src-v2/3-training"))
+    sys.path.insert(0, str(ROOT / "src/v2/3-training"))
     if stage == "reader":
         from train_reader import get_reader
         reader = get_reader(model, batch=1)
@@ -78,7 +78,7 @@ def load(stage, model, key):
             return {"box": result.boxes.xyxy[0].cpu().tolist(), "score": float(result.boxes.conf[0])}
         return None
     def explain(image, target, _position):
-        return detector_gradient(detector, image, target)
+        return detector_gradient(detector, image, target, spatial_gradients=True)
 
     return detect, explain
 

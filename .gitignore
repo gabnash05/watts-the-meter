@@ -2,3 +2,5 @@
 .local-data/
 .ipynb_checkpoints/
 __pycache__/
+/Ultralytics/
+/docs/Edge-enabled electrical meter reading via deep learning-based object detection paradigm.pdf

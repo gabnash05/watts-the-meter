@@ -9,16 +9,14 @@ type Choice = { value: string; label: string; disabled?: boolean }
 export function ChoiceField({ label, value, options, onChange, disabled, placeholder, compact, renderPreview }: {
   label: string; value: string; options: Choice[]; onChange: (value: string) => void
   disabled?: boolean; placeholder?: string; compact?: boolean
-  renderPreview?: (value: string) => ReactNode
+  renderPreview?: (value: string, dismiss: () => void) => ReactNode
 }) {
   const id = useId()
   const [highlighted, setHighlighted] = useState<string>()
+  const [open, setOpen] = useState(false)
   const viewport = <Select.Viewport className="choice-options">
       {options.map(option => <Select.Item key={option.value} value={'/' + option.value} className="choice-option" disabled={option.disabled}
-        onFocus={renderPreview ? () => {
-          if (matchMedia('(any-hover: hover)').matches) setHighlighted(option.value)
-        } : undefined}
-        onBlur={renderPreview ? () => setHighlighted(undefined) : undefined}>
+        onFocus={renderPreview ? () => setHighlighted(option.value) : undefined}>
         <Select.ItemIndicator className="choice-mark">✓</Select.ItemIndicator>
         <Select.ItemText>{option.label}</Select.ItemText>
       </Select.Item>)}
@@ -28,15 +26,19 @@ export function ChoiceField({ label, value, options, onChange, disabled, placeho
     <label htmlFor={id} className={compact ? "sr-only" : undefined}>{label}</label>
     <Select.Root value={options.some(option => option.value === value) ? '/' + value : ''}
       onValueChange={key => onChange(key.slice(1))} disabled={disabled || !options.length}
-      onOpenChange={renderPreview ? open => { if (!open) setHighlighted(undefined) } : undefined}>
+      open={renderPreview ? open : undefined}
+      onOpenChange={renderPreview ? next => {
+        setOpen(next)
+        if (!next) setHighlighted(undefined)
+      } : undefined}>
       <Select.Trigger className={compact ? "choice-trigger choice-compact" : "choice-trigger"} id={id}>
         <Select.Value placeholder={placeholder}/><Select.Icon className="choice-arrow">▾</Select.Icon>
       </Select.Trigger>
       <Select.Content className={compact ? 'choice-menu choice-compact-menu' : renderPreview ? 'choice-menu choice-preview-menu' : 'choice-menu'}
         position="popper" align={compact || renderPreview ? 'end' : 'start'} sideOffset={3} collisionPadding={8}>
         {renderPreview ? <div className="choice-preview-layout">
-          <div className="choice-preview" aria-hidden="true">
-            {highlighted !== undefined && renderPreview(highlighted)}
+          <div className="choice-preview">
+            {highlighted !== undefined && renderPreview(highlighted, () => setOpen(false))}
           </div>
           {viewport}
         </div> : viewport}

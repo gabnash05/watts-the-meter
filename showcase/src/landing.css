@@ -42,12 +42,34 @@
 .landing-logo .icon { width: 24px; height: 24px; }
 .landing h1 { font-size: clamp(25px, 5.2vw, 39px); line-height: 1.12; letter-spacing: -.05em; }
 
+.landing h1 span { display: inline-block; }
+.landing h1 span:last-child { color: var(--surface); font-weight: 600; }
+.landing h1 i { display: inline-block; font-style: normal; color: var(--accent); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing h1 span { animation: title-rise 440ms var(--settle) backwards; }
+  .landing h1 span:nth-child(2) { animation-delay: 55ms; }
+  .landing h1 span:last-child { animation-delay: 105ms; }
+  .landing h1 i { animation: title-catch 420ms 250ms var(--settle) backwards; transform-origin: 50% 80%; }
+  .landing-start svg { transition: transform 210ms var(--settle); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .landing-start:hover svg { transform: translateX(3px); }
+}
+@keyframes title-rise {
+  from { opacity: 0; transform: translateY(.32em); }
+}
+@keyframes title-catch {
+  from { opacity: 0; transform: translateY(-.14em) rotate(14deg); }
+  65% { transform: rotate(-4deg); }
+}
+
 .landing-entry {
   display: grid;
   justify-items: center;
   align-self: center;
   width: min(100%, 440px);
-  margin-top: clamp(30px, 6vh, 54px);
+  margin-top: clamp(8px, 1.5vh, 14px);
   gap: clamp(22px, 4vh, 32px);
 }
 
@@ -125,7 +147,7 @@
 
 @media (max-height: 590px) and (min-width: 560px) {
   .landing { padding-block: 30px; }
-  .landing-entry { margin-top: 24px; gap: 20px; }
+  .landing-entry { margin-top: 14px; gap: 20px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .landing::before { display: none; }

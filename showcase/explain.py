@@ -46,7 +46,7 @@ def reader_gradient(reader, image, digits, position):
     return gradient_grid(avg_pool2d(sensitivity, kernel_size=3, stride=1, padding=1)[0, 0])
 
 
-def detector_gradient(detector, path, target):
+def detector_gradient(detector, path, target, *, spatial_gradients=False):
     import cv2
     import numpy as np
     import torch
@@ -92,12 +92,16 @@ def detector_gradient(detector, path, target):
             break
         index -= count
     gradient, = torch.autograd.grad(score, feature)
-    weights = gradient.mean(dim=(-2, -1), keepdim=True)
+    weights = gradient if spatial_gradients else gradient.mean(dim=(-2, -1), keepdim=True)
     heat = (weights * feature).sum(dim=1, keepdim=True).clamp_min(0)
     heat = interpolate(heat, size=(height, width), mode="bilinear", align_corners=False)[0, 0]
-    gain = min(height / original_h, width / original_w)
+    # LetterBox resizes to the configured input before reducing padding to
+    # a stride multiple. Trim padding from the realized tensor dimensions.
+    input_h, input_w = predictor.imgsz
+    gain = min(input_h / original_h, input_w / original_w)
     resized_h, resized_w = round(original_h * gain), round(original_w * gain)
-    top, left = (height - resized_h) // 2, (width - resized_w) // 2
+    top = round((height - resized_h) / 2 - 0.1)
+    left = round((width - resized_w) / 2 - 0.1)
     return gradient_grid(heat[top:top + resized_h, left:left + resized_w])
 
 

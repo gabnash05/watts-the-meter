@@ -16,6 +16,17 @@ const billingDate = new Intl.DateTimeFormat('en-US', {
 })
 const formatBillingDate = (date: string) => billingDate.format(new Date(date + 'T00:00:00Z'))
 
+function ForecastAmount({ value }: { value: string }) {
+  return <strong className="tracker-number">
+    <span className="sr-only">{value}</span>
+    <span aria-hidden="true" key={value}>
+      {Array.from(value, (symbol, index) => /[0-9]/.test(symbol)
+        ? <span key={index} className="rolling-digit" style={{ animationDelay: Math.min(index, 7) * 11 + 'ms' }}>{symbol}</span>
+        : symbol)}
+    </span>
+  </strong>
+}
+
 function Trend({ estimate, unit, billing, latest, highlightedDate, onSelect }: {
   estimate: ReturnType<typeof trackerEstimate>; unit: string; billing?: Billing; latest?: Reading; highlightedDate?: string; onSelect: (date: string | undefined, monthly: boolean) => void
 }) {
@@ -81,7 +92,7 @@ function Trend({ estimate, unit, billing, latest, highlightedDate, onSelect }: {
           aria-pressed={selectedDate === point.date}
           onClick={() => { const next = selectedDate === point.date ? undefined : point.date; setSelectedDate(next); onSelect(projectedPoint ? undefined : next, monthly) }} />
       })}
-      {selected && <output className="chart-tooltip">
+      {selected && <output className="chart-tooltip" key={selected.date}>
         {dateLabel(selected.date, monthly)} · {label(selected.value)}{selected.date === projection?.end ? ' projected' : ''}{monthly && 'days' in selected ? ' · ' + selected.days + ' days covered' : ''}
       </output>}
     </figure> : <p className="help">{monthly ? 'Add readings on two different dates to see monthly usage.' : 'Add a dated meter reading to start the chart.'}</p>}
@@ -145,6 +156,14 @@ export function Forecast(props: Props) {
   const formatCost = currencyFormatter(billing?.currency).format
   const rate = Number(billing?.rate) || 0
   function openReading(r?: Reading) { setEntry(r); setForm('reading') }
+  function recordActions(reading: Reading) {
+    return <div className="record-actions">
+      <button className="text-button" aria-label={'Edit '+reading.date+' reading '+reading.value}
+        onClick={() => openReading(reading)}>Edit</button>
+      <button className="text-button" aria-label={'Delete '+reading.date+' reading '+reading.value}
+        onClick={() => { setEntry(reading); setDeleteError(''); setForm('delete') }}>Delete</button>
+    </div>
+  }
   return <section className="stack tracker">
     <div className="forecast-top">
       {house ? <ChoiceField label="Location" value={house.id} onChange={id=>id==='new'?props.onAddHouse():props.onHouse(id)}
@@ -163,7 +182,7 @@ export function Forecast(props: Props) {
         <section className="inset estimate stack"><h2>Next billing cycle</h2>
           {projection ? <>
             <p>{formatBillingDate(projection.start)} – {formatBillingDate(projection.end)}</p>
-            <strong className="tracker-number">{rate > 0 ? formatCost(projection.usage * rate) : number.format(projection.usage)+' '+unit}</strong>
+            <ForecastAmount value={rate > 0 ? formatCost(projection.usage * rate) : number.format(projection.usage)+' '+unit}/>
             <p className="help">{number.format(projection.usage)} {unit} over {day(projection.end)-day(projection.start)} days · {number.format(estimate.dailyUse!)} {unit}/day · {projection.method === 'regression' ? 'Linear regression' : 'Daily average'}</p>
           </> : <p>{estimate.hint}</p>}
           {!projection && estimate.points.length < 2 && <button className="btn self-start" onClick={() => openReading()}>Add earlier reading</button>}
@@ -182,18 +201,16 @@ export function Forecast(props: Props) {
         }}>Export CSV</button><button className="btn" onClick={()=>openReading()}>Add reading</button></div></div>
         {recent.length ? <table className="tracker-table"><thead><tr><th>Date</th><th>Reading ({unit})</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>{recent.map(r=><tr key={r.id} id={"reading-" + r.id} tabIndex={-1} className={(selectedChart ? (selectedChart.monthly ? r.date.slice(0,7) === selectedChart.date.slice(0,7) : r.date === selectedChart.date) : r.id === highlighted?.id) ? 'highlighted-record' : undefined}>
-            <td>{r.date}</td><td>{r.value}</td><td><div className="record-actions">
-              <button className="text-button" aria-label={'Edit '+r.date+' reading '+r.value} onClick={()=>openReading(r)}>Edit</button>
-              <button className="text-button" aria-label={'Delete '+r.date+' reading '+r.value} onClick={() => {
-                setEntry(r); setDeleteError(''); setForm('delete')
-              }}>Delete</button>
-            </div></td></tr>)}</tbody></table>
+            <td>{r.date}</td><td>{r.value}</td><td>{recordActions(r)}</td></tr>)}</tbody></table>
           : <p className="help">Your confirmed scans and manually entered readings will appear here.</p>}
       </section>
     </> : <div className="empty stack"><h2>Start tracking {names[utility].toLowerCase()}</h2><p>Add a house, then enter a previous reading or save a scan to it.</p></div>}
     {!!unlinked.length && <details><summary>Unlinked readings ({unlinked.length})</summary>
       {[...unlinked].reverse().map(r=><div className="data-row" key={r.id}><span>{r.date} · {r.value} {unit}</span>
-        {house && <button className="text-button" onClick={()=>props.onLink(r.id)}>Link to {house.name}</button>}</div>)}</details>}
+        <div className="row wrap unlinked-actions">
+          {house && <button className="text-button" onClick={()=>props.onLink(r.id)}>Link to {house.name}</button>}
+          {recordActions(r)}
+        </div></div>)}</details>}
     {form==='reading' && <ReadingForm entry={entry} unit={unit} save={props.onRecord} close={()=>setForm(undefined)}/>}
     {form==='delete' && entry && <Sheet title="Delete reading?" onClose={()=>setForm(undefined)}>
       <div className="stack">

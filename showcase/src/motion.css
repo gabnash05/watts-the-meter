@@ -1,0 +1,107 @@
+:root {
+  --settle: cubic-bezier(.18,.82,.24,1);
+}
+
+@keyframes appear {
+  from { opacity: 0; }
+}
+@keyframes ease-in-panel {
+  from { opacity: 0; transform: translateY(5px); }
+}
+@keyframes open-menu {
+  from { opacity: 0; transform: scale(.985); }
+}
+@keyframes focus-photo {
+  from { opacity: .35; transform: scale(.985); }
+}
+@keyframes register-roll {
+  from { opacity: .12; transform: translateY(.72em) rotateX(-38deg); }
+  76% { opacity: 1; transform: translateY(-.025em); }
+  to { transform: none; }
+}
+@keyframes meter-sweep {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(340%); }
+}
+@keyframes draw-usage {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn, .landing-start, .nav-item, .utility-switch button, .choice-trigger,
+  .choice-arrow, .text-button, .drum button, .zoom-keys button {
+    transition: background-color 150ms, color 150ms, border-color 150ms,
+      box-shadow 180ms, transform 150ms var(--settle);
+  }
+  .landing-start:active, .zoom-keys button:enabled:active,
+  .drum button:enabled:not(.drum-face):active { transform: scale(.96); }
+
+  .panel, .estimate, .register, .dev-panel {
+    transition: border-color 180ms, box-shadow 220ms;
+  }
+  .tracker-table tr { transition: background-color 150ms; }
+  .chart-target { transition: background-color 150ms, box-shadow 150ms; }
+  .choice-option { transition: background-color 95ms, color 95ms; }
+  .choice-menu { transform-origin: var(--radix-select-content-transform-origin); }
+  .calendar { transform-origin: var(--radix-popover-content-transform-origin); }
+  .choice-menu[data-state=open], .calendar[data-state=open] {
+    animation: open-menu 155ms var(--settle) backwards;
+  }
+
+  dialog[open]:not(.image-viewer), details[open] > :not(summary), .status,
+  .chart-tooltip, .dev-panel { animation: ease-in-panel 180ms var(--settle); }
+  dialog[open]::backdrop, .image-viewer[open], .scan-progress {
+    animation: appear 140ms ease-out;
+  }
+  .choice-preview img, .reading-preview img, .expanded-reading, .image-viewer img {
+    animation: focus-photo 165ms var(--settle);
+    transition: scale 220ms var(--settle);
+  }
+
+  /* Keep overlays and crop handles in their original coordinate systems. */
+  #screen > .screen-grid, #screen > .review-flow, #screen > .tracker {
+    animation: appear 160ms ease-out;
+  }
+  .rolling-digit, .live-digits {
+    display: inline-block;
+    animation: register-roll 215ms var(--settle) backwards;
+  }
+  .estimate .tracker-number { overflow: hidden; }
+  .drum-face b span { display: block; animation: appear 100ms ease-out; }
+  .live-box rect { transition: stroke 160ms, stroke-width 160ms; }
+  .tracker-plot .chart { animation: draw-usage 350ms var(--settle); }
+  .chart .monthly-bar { animation: appear 170ms ease-out; }
+
+  .startup, .reading-progress .status, .explanation [role=status] {
+    position: relative;
+    overflow: hidden;
+  }
+  .startup { width: fit-content; padding-bottom: 4px; }
+  .scan-progress { overflow: hidden; }
+  :is(.startup, .scan-progress, .reading-progress .status, .explanation [role=status])::after {
+    content: "";
+    position: absolute;
+    inset: auto auto 0 0;
+    width: 30%;
+    height: 2px;
+    background: currentColor;
+    opacity: .7;
+    animation: meter-sweep 1.2s 130ms ease-in-out infinite backwards;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .landing-start:hover, .btn:enabled:hover:not(:active) { transform: translateY(-1px); }
+  .landing-start:active { transform: translateY(1px); }
+  .nav-item:enabled:not([aria-current=page]):hover,
+  .utility-switch button:enabled[aria-pressed=false]:hover { background-color: var(--lcd); }
+  .text-button:enabled:hover { text-underline-offset: .27em; }
+  :is(.panel, .estimate, .register, .dev-panel):hover {
+    border-color: var(--focus);
+    box-shadow: 0 3px 9px #18231b16;
+  }
+  .tracker-table tbody tr:not(.highlighted-record):hover { background-color: var(--lcd); }
+  .chart-target:hover { box-shadow: 0 0 0 3px #39573c33; }
+  .sample-thumbnail:hover img, .preview-button:enabled:hover img { scale: 1.025; }
+}

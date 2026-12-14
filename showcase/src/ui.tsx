@@ -25,8 +25,8 @@ export function Notice({ children, error }: { children: ReactNode; error?: boole
   return <div className={'status ' + (error ? 'error' : 'success')} role={error ? 'alert' : 'status'}>{children}</div>
 }
 
-export function Sheet({ title, children, onClose, busy }: {
-  title: string; children: ReactNode; onClose: () => void; busy?: boolean
+export function Sheet({ title, children, onClose, busy, className }: {
+  title: string; children: ReactNode; onClose: () => void; busy?: boolean; className?: string
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const id = useId()
@@ -35,7 +35,9 @@ export function Sheet({ title, children, onClose, busy }: {
     node.showModal()
     return () => { node.close() }
   }, [])
-  return <dialog ref={dialog} aria-labelledby={id} onCancel={event => {
+  return <dialog ref={dialog} className={className} aria-labelledby={id}
+    onClick={event => { if (className === 'image-viewer' && event.target === event.currentTarget) onClose() }}
+    onCancel={event => {
     event.preventDefault()
     if (!busy) onClose()
   }}>

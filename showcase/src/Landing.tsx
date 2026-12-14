@@ -31,11 +31,10 @@ export function Landing({ onStart }: { onStart: () => void }) {
     const preference = window.matchMedia(reducedMotion)
     const startedAt = performance.now()
     let frame = 0
-    let timer = 0
 
     function paint(now: number) {
       const distance = (now - startedAt) / rollDuration
-      let position = (reading + (preference.matches ? Math.floor(distance) : distance)) % registerSize
+      let position = (reading + distance) % registerSize
       for (let index = wheels.current.length - 1; index >= 0; index--) {
         const wheel = wheels.current[index]
         const transform = wheelOffset(position)
@@ -51,10 +50,8 @@ export function Landing({ onStart }: { onStart: () => void }) {
 
     function schedule() {
       window.cancelAnimationFrame(frame)
-      window.clearInterval(timer)
       if (preference.matches) {
-        paint(performance.now())
-        timer = window.setInterval(() => paint(performance.now()), rollDuration)
+        paint(startedAt)
       } else {
         frame = window.requestAnimationFrame(animate)
       }
@@ -64,7 +61,6 @@ export function Landing({ onStart }: { onStart: () => void }) {
     preference.addEventListener('change', schedule)
     return () => {
       window.cancelAnimationFrame(frame)
-      window.clearInterval(timer)
       preference.removeEventListener('change', schedule)
     }
   }, [reading, starting])
@@ -72,7 +68,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
   return <main className="landing">
     <header className="landing-brand">
       <span className="landing-logo"><Icon name="meter" /></span>
-      <h1>Watt’s the Meter?</h1>
+      <h1><span>Watt’s</span> <span>the</span> <span>Meter<i>?</i></span></h1>
     </header>
     <div className="landing-entry">
       <div className="landing-viewfinder" aria-hidden="true">

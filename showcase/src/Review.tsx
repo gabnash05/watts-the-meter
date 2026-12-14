@@ -37,25 +37,19 @@ export function Review(props: Props) {
     target?.focus({ preventScroll: true })
   }
 
-  return <div className="review-flow stack">
+  return <div className={props.explain ? "review-flow review-with-dev stack" : "review-flow stack"}>
       <UtilitySwitch value={utility} onChange={props.onUtility} disabled={!!busy} />
+      <div className="review-dev-row">
       <section className="register inset stack" id="reading-card" tabIndex={-1} aria-label="Reading card">
-      <DigitEditor reading={reading} unit={units[utility]} disabled={!!busy} change={props.onValue}/>
-      {!props.digitsChanged && result.digits && <PredictionConfidence digits={result.digits}
-        score={result.confidence} scores={result.digitScores}/>}
-      {busy && <div className="notice-overlay"><Notice>{busy}</Notice></div>}
+      <DigitEditor revision={props.predictionRevision} reading={reading} unit={units[utility]} disabled={!!busy} change={props.onValue}/>
+      {busy && <div className="notice-overlay reading-progress"><Notice>{busy}</Notice></div>}
       {!busy && !result.digits && !value && <p className="help">Digits unclear. Enter the reading or retake the photo.</p>}
       {props.digitsChanged && result.digits && <button className="text-button self-start"
         disabled={!!busy} onClick={props.onResetDigits}>Reset digits</button>}
       <button className="reading-preview preview-button" type="button" disabled={!result.crop} aria-label="Expand crop preview"
         onClick={() => setPreviewOpen(true)}>
-        {result.crop ? <img src={result.crop} alt="Meter reading used for the prediction"/> : <span className="help">No reading crop yet</span>}
+        {result.crop ? <img key={props.predictionRevision} src={result.crop} alt="Meter reading used for the prediction"/> : <span className="help">No reading crop yet</span>}
       </button>
-      {props.explain && <Explanation key={props.modelSelection + props.predictionRevision}
-        title="Reader heatmap" image={result.crop} disabled={!!busy}
-        digits={result.digitScores?.length === result.digits?.length ? result.digits ?? undefined : undefined}
-        generate={result.digits && result.readerModel
-          ? (signal, position) => explainPrediction(props.source, utility, 'reader', result, signal, position) : undefined}/>}
       <button className="text-button self-start" onClick={() => jump('adjust-register')}>Adjust crop ↓</button>
       <div className={"review-save" + (props.saveIssue ? " review-conflict" : "")}>
         <div className="stack review-date-field">
@@ -71,14 +65,31 @@ export function Review(props: Props) {
         <button className="text-button" onClick={props.onSaveIssueNavigate}>View conflicting record</button>}</Notice>}
       <button className="btn primary full" disabled={!!busy || !validReading(value) || !validReadingDate(props.date)} onClick={props.onSave}>Save reading</button>
       </section>
+      {props.explain && <aside className="dev-panel stack" aria-label="Dev mode reader tools">
+        <span className="dev-label">Dev mode</span>
+        {!props.digitsChanged && result.digits && <PredictionConfidence digits={result.digits}
+          score={result.confidence} scores={result.digitScores}/>}
+        <Explanation key={props.modelSelection + props.predictionRevision}
+          title="Reader heatmap" image={result.crop} disabled={!!busy}
+          digits={result.digitScores?.length === result.digits?.length ? result.digits ?? undefined : undefined}
+          generate={result.digits && result.readerModel
+            ? (signal, position) => explainPrediction(props.source, utility, 'reader', result, signal, position) : undefined}/>
+      </aside>}
+      </div>
+      <div className="review-dev-row">
       <section className="stack review-crop-section" id="adjust-register" tabIndex={-1} aria-label="Adjust register crop">
         <button className="text-button self-start" onClick={() => jump('reading-card')}>↑ Back to reading</button>
         {props.editor}
-        {props.explain && <Explanation key={props.modelSelection + props.detectorRevision}
-          title="Detector heatmap" image={detector?.photo} disabled={!!busy}
-          generate={detector?.detectorModel
-            ? signal => explainPrediction(props.source, utility, 'detector', detector, signal) : undefined}/>}
       </section>
+      {props.explain && <aside className="dev-panel stack" aria-label="Dev mode detector tools">
+        <span className="dev-label">Dev mode</span>
+        <Explanation key={props.modelSelection + props.detectorRevision}
+          title="Detector heatmap" image={detector?.photo} disabled={!!busy}
+          detection={detector?.box ? { box: detector.box, size: detector.size } : undefined}
+          generate={detector?.detectorModel
+            ? signal => explainPrediction(props.source, utility, 'detector', detector, signal) : undefined}/>
+      </aside>}
+      </div>
       {previewOpen && result.crop && <Sheet title="Register preview" onClose={() => setPreviewOpen(false)}>
         <img className="expanded-reading" src={result.crop} alt="Enlarged meter reading"/>
       </Sheet>}

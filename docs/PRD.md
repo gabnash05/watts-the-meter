@@ -2,7 +2,7 @@
 
 ## Goal and scope
 
-A resident photographs a meter from wherever they can comfortably stand. The system locates the cumulative consumption display and proposes the reading. The resident compares the digits with the crop and confirms or corrects them. The first demo must read electricity meters with both LCDs and mechanical rolling-digit counters. The agreed v3 scope also includes water meters with numeric displays. V3 evaluates PARSeq-Tiny with RF-DETR Nano and YOLO11n. See the [v3 model workflow](../src-v3/README.md) for the available labeled inputs and the demo review gate.
+A resident photographs a meter from wherever they can comfortably stand. The system locates the cumulative consumption display and proposes the reading. The resident compares the digits with the crop and confirms or corrects them. The first demo must read electricity meters with both LCDs and mechanical rolling-digit counters. The agreed v3 scope also includes water meters with numeric displays. V3 evaluates PARSeq-Tiny with RF-DETR Nano and YOLO11n. See the [v3 model workflow](../src/v3/README.md) for the available labeled inputs and the demo review gate.
 
 The CSC173 deliverable is evidence that fine-tuning improves meter reading from imperfect phone photos. The preferred classroom demo runs inference on the laptop through a phone-accessible web page. The phone uploads a photo and displays the crop and predicted reading returned by the laptop. If time runs short, a laptop notebook shows the original photo, crop and reading using the same inference pipeline. Accounts, dashboards and billing features come after model review.
 

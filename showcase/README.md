@@ -55,7 +55,7 @@ Open the corresponding HTTPS URL on port 8765. The HTTP version still supports n
 
 ## Dev mode and confidence
 
-Turn on **Dev mode** in Settings to show the Reader heatmap below the crop preview and the Detector heatmap below the crop editor. YOLO uses Grad-CAM for the original register box. PARSeq-Tiny maps input sensitivity for the whole reading or a digit chosen from the heatmap menu. The older OCR readers use occlusion maps. Each map uses its own color scale. After rereading an adjusted crop, generate a new reader map for that crop. Heatmaps are available in Review after live capture.
+Turn on **Dev mode** in Settings to show the Reader heatmap below the crop preview and the Detector heatmap below the crop editor. YOLO uses HiResCAM for the original register detection. The detector heatmap outlines that box and includes an overlay opacity control. PARSeq-Tiny maps input sensitivity for the whole reading or a digit chosen from the heatmap menu. The older OCR readers use occlusion maps. Each map uses its own color scale. After rereading an adjusted crop, generate a new reader map for that crop. Heatmaps are available in Review after live capture.
 
 **Model confidence** expands to show available digit scores. They describe the model output and are not calibrated probabilities of a correct meter reading. Hand-edited digits have no model score. The older readers can provide an overall score without individual digit scores.
 

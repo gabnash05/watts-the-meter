@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { message, type Heatmap } from './api'
+import * as Slider from '@radix-ui/react-slider'
 import { ChoiceField } from './Fields'
+import type { Box, Size } from './domain'
 
-const heatmapColor = [255, 129, 60]
-const heatmapOpacity = 0.70
+const defaultHeatmapOpacity = 88
+const heatmapLegend = 'linear-gradient(90deg, transparent, #ff3e1c, #ffe43c)'
 
-function HeatmapOverlay({ map }: { map: Heatmap }) {
+function HeatmapOverlay({ map, opacity }: { map: Heatmap; opacity: number }) {
   const canvas = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -18,7 +20,9 @@ function HeatmapOverlay({ map }: { map: Heatmap }) {
 
     const pixels = input.createImageData(map.columns, map.rows)
     map.values.forEach((value, index) => {
-      pixels.data.set([...heatmapColor, Math.round(value * heatmapOpacity * 255)], index * 4)
+      const strength = Math.sqrt(value)
+      const color = [255, 62 + Math.round(166 * strength), 28 + Math.round(32 * strength)]
+      pixels.data.set([...color, Math.round(strength * 255)], index * 4)
     })
     input.putImageData(pixels, 0, 0)
 
@@ -29,18 +33,19 @@ function HeatmapOverlay({ map }: { map: Heatmap }) {
   }, [map])
 
   return <canvas ref={canvas} width={map.columns * 32} height={map.rows * 32}
-    className="explanation-overlay" aria-hidden="true"/>
+    className="explanation-overlay" style={{ opacity: opacity / 100 }} aria-hidden="true"/>
 }
 
-export function Explanation({ title, image, generate, disabled, digits }: {
+export function Explanation({ title, image, generate, disabled, digits, detection }: {
   title: string; image?: string | null; generate?: (signal: AbortSignal, position?: number) => Promise<Heatmap>
-  disabled: boolean; digits?: string
+  disabled: boolean; digits?: string; detection?: { box: Box; size: Size }
 }) {
   const request = useRef<AbortController>()
   const [map, setMap] = useState<Heatmap>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [target, setTarget] = useState('')
+  const [opacity, setOpacity] = useState(defaultHeatmapOpacity)
   useEffect(() => () => request.current?.abort(), [])
 
   async function show(selected = target) {
@@ -79,11 +84,24 @@ export function Explanation({ title, image, generate, disabled, digits }: {
     {map && image && <figure className="stack">
       <div className="explanation-image">
         <img src={image} alt={title + ' source image'}/>
-        <HeatmapOverlay map={map}/>
+        <HeatmapOverlay map={map} opacity={opacity}/>
+        {detection && <svg className="detector-heatmap-box"
+          viewBox={'0 0 ' + detection.size.join(' ')} preserveAspectRatio="none" aria-hidden="true">
+          <rect x={detection.box[0]} y={detection.box[1]}
+            width={detection.box[2] - detection.box[0]} height={detection.box[3] - detection.box[1]}/>
+        </svg>}
+      </div>
+      <div className="heatmap-opacity">
+        <span>Overlay opacity</span><span>{opacity}%</span>
+        <Slider.Root className="heatmap-opacity-slider" min={0} max={100} step={1} value={[opacity]}
+          onValueChange={([value]) => setOpacity(value)}>
+          <Slider.Track className="heatmap-opacity-track"><Slider.Range className="heatmap-opacity-fill"/></Slider.Track>
+          <Slider.Thumb className="heatmap-opacity-thumb" aria-label="Overlay opacity" aria-valuetext={opacity + '%'}/>
+        </Slider.Root>
       </div>
       <figcaption className="explanation-legend help">
         <span>{map.method === 'gradient' ? 'Lower sensitivity' : 'Less impact'}</span>
-        <i aria-hidden="true" style={{ background: `linear-gradient(90deg, transparent, rgb(${heatmapColor.join(' ')} / ${heatmapOpacity}))` }}/>
+        <i aria-hidden="true" style={{ background: heatmapLegend }}/>
         <span>{map.method === 'gradient' ? 'Higher sensitivity' : 'More impact'}</span>
       </figcaption>
     </figure>}
