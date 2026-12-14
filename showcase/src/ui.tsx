@@ -22,7 +22,7 @@ export function UtilitySwitch({ value, onChange, disabled }: {
 }
 
 export function Notice({ children, error }: { children: ReactNode; error?: boolean }) {
-  return <p className={'status ' + (error ? 'error' : 'success')} role={error ? 'alert' : 'status'}>{children}</p>
+  return <div className={'status ' + (error ? 'error' : 'success')} role={error ? 'alert' : 'status'}>{children}</div>
 }
 
 export function Sheet({ title, children, onClose, busy }: {

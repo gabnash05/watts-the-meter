@@ -4,9 +4,15 @@ export const utilities = Object.keys(units) as Utility[]
 export const names = { electricity: 'Electricity', water: 'Water' }
 export type Box = [number, number, number, number]
 export type Size = [number, number]
-export type Result = { digits: string | null; photo: string; crop: string | null; box: Box | null; size: Size; photoId?: string }
+export type HeatmapStage = 'detector' | 'reader'
+export type Result = {
+  confidence?: number | null; digitScores?: number[] | null
+  detectorModel?: string | null; readerModel?: string | null
+  explainInputs?: Partial<Record<HeatmapStage, { image: Blob; box: Box }>>
+  digits: string | null; photo: string; crop: string | null; box: Box | null; size: Size; photoId?: string }
+export type TestPhoto = { id: string; utility: Utility; displayType?: 'lcd' | 'rolling' }
 export type Settings = {
-  phase: string; error?: string; samples: string[]
+  phase: string; error?: string; samples: TestPhoto[]
   choices: Record<'detector' | 'reader', string[]>
   active: Partial<Record<'detector' | 'reader', string>>
   defaults: Partial<Record<'detector' | 'reader', string>>
@@ -15,7 +21,7 @@ export type Reading = { id: string; value: string; utility: Utility; date: strin
 export type Billing = { closingDay: number; rate: string; currency?: Currency }
 export type Cycle = { opening: string; start: string; end: string; rate: string }
 export type House = { id: string; name: string; cycles: Partial<Record<Utility, Cycle>>; billing?: Partial<Record<Utility, Billing>> }
-export type Data = { trackerVersion?: 1; houses: House[]; readings: Reading[]; current: string }
+export type Data = { trackerVersion?: 1; scanDefaults?: { utility: Utility; house: string }; houses: House[]; readings: Reading[]; current: string }
 const key = 'watts-meter-showcase-v1'
 
 export function load(): Data {
@@ -51,6 +57,19 @@ export function today() {
   return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-')
 }
 
+export type ReadingDraft = { value: string; syntheticZero?: boolean }
+
+export function splitReading({ value, syntheticZero }: ReadingDraft) {
+  const digits = syntheticZero ? value.slice(2) : value.replace('.', '')
+  const point = syntheticZero ? 0 : value.includes('.') ? value.indexOf('.') : digits.length
+  return { digits, point }
+}
+
+export function formatReading(digits: string, point: number): ReadingDraft {
+  if (point === 0 && digits) return { value: '0.' + digits, syntheticZero: true }
+  return { value: digits.slice(0, point) + (point < digits.length ? '.' + digits.slice(point) : '') }
+}
+
 export const validReading = (value: string) => /^\d+(?:\.\d+)?$/.test(value) && value.replace(/^0\./, '').replace('.', '').length <= 16
 export function day(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return NaN
@@ -62,10 +81,10 @@ export function validReadingDate(value: string) {
   return Number.isFinite(day(value)) && value <= today()
 }
 
-export function readingOrderIssue(candidate: Reading, readings: Reading[]) {
+export function conflictingReading(candidate: Reading, readings: Reading[]) {
   if (!candidate.house) return
   const index = readings.findIndex(reading => reading.id === candidate.id)
-  const conflict = readings.find((reading, position) => {
+  return readings.find((reading, position) => {
     if (reading.id === candidate.id || reading.house !== candidate.house || reading.utility !== candidate.utility) return false
     // On the same date, saved order breaks ties because readings carry no time of day.
     const earlier = reading.date < candidate.date ||
@@ -73,6 +92,10 @@ export function readingOrderIssue(candidate: Reading, readings: Reading[]) {
     const amount = Number(candidate.value), existing = Number(reading.value)
     return earlier ? amount < existing : amount > existing
   })
+}
+
+export function readingOrderIssue(candidate: Reading, readings: Reading[]) {
+  const conflict = conflictingReading(candidate, readings)
   if (conflict) {
     return 'The meter reading can’t go down. Check the date or value against ' +
       conflict.value + ' ' + units[candidate.utility] + ' on ' + conflict.date + '.'
@@ -90,6 +113,40 @@ export function nextCycle(asOf: string, closingDay: number) {
   return { start: boundary(offset), end: boundary(offset + 1) }
 }
 
+function regressionRate(points: Reading[], cycleDays: number) {
+  const first = points[0]
+  if (first.utility !== 'electricity' || points.length < 8 || day(points[points.length - 1].date) - day(first.date) < 90) return
+
+  const origin = day(first.date), opening = Number(first.value)
+  let meanDay = 0, meanValue = 0, variance = 0, covariance = 0
+  let previousDay = 0, previousValue = 0
+  let baselineError = 0, regressionError = 0, checks = 0, wins = 0
+  for (const [index, point] of points.entries()) {
+    const elapsed = day(point.date) - origin
+    const value = Number(point.value) - opening
+    const horizon = elapsed - previousDay
+    // Score a forecast before adding its target to the regression.
+    if (index >= 4 && horizon >= cycleDays / 2 && horizon <= cycleDays * 1.5 && variance > 0) {
+      const actual = value - previousValue
+      const baseline = Math.abs(actual - previousValue / previousDay * horizon)
+      const regression = Math.abs(actual - covariance / variance * horizon)
+      baselineError += baseline
+      regressionError += regression
+      checks++
+      if (regression < baseline) wins++
+    }
+    const deltaDay = elapsed - meanDay, deltaValue = value - meanValue
+    meanDay += deltaDay / (index + 1)
+    meanValue += deltaValue / (index + 1)
+    variance += deltaDay * (elapsed - meanDay)
+    covariance += deltaDay * (value - meanValue)
+    previousDay = elapsed
+    previousValue = value
+  }
+  if (checks < 3 || wins <= checks / 2 || baselineError === 0 || regressionError > baselineError * 0.95) return
+  return covariance / variance
+}
+
 export function trackerEstimate(history: Reading[], billing: Billing | undefined, asOf = today()) {
   // Last entry for a date represents that day's closing register.
   const daily = new Map(history.map(reading => [reading.date, reading]))
@@ -99,11 +156,14 @@ export function trackerEstimate(history: Reading[], billing: Billing | undefined
   if (points.some((r, i) => i > 0 && Number(r.value) < Number(points[i-1].value))) {
     return { points, hint: 'A reading decreases. Check the entries for a correction or meter replacement.' }
   }
-  const dailyUse = (Number(last.value) - Number(first.value)) / (day(last.date) - day(first.date))
-  if (!billing) return { points, dailyUse, hint: 'Set your monthly closing day to see the next billing period.' }
+  const averageRate = (Number(last.value) - Number(first.value)) / (day(last.date) - day(first.date))
+  if (!billing) return { points, dailyUse: averageRate, hint: 'Set your monthly closing day to see the next billing period.' }
   const { start, end } = nextCycle(asOf, billing.closingDay)
-  const usage = dailyUse * (day(end) - day(start))
-  return { points, dailyUse, projection: { start, end, usage } }
+  const cycleDays = day(end) - day(start)
+  const fittedRate = regressionRate(points, cycleDays)
+  const dailyUse = fittedRate ?? averageRate
+  const method = fittedRate === undefined ? 'average' : 'regression'
+  return { points, dailyUse, projection: { start, end, usage: dailyUse * cycleDays, method } }
 }
 
 export const number = new Intl.NumberFormat('en-PH', { maximumFractionDigits: 2 })

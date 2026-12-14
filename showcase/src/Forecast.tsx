@@ -16,8 +16,8 @@ const billingDate = new Intl.DateTimeFormat('en-US', {
 })
 const formatBillingDate = (date: string) => billingDate.format(new Date(date + 'T00:00:00Z'))
 
-function Trend({ estimate, unit, billing, latest, highlightedDate }: {
-  estimate: ReturnType<typeof trackerEstimate>; unit: string; billing?: Billing; latest?: Reading; highlightedDate?: string
+function Trend({ estimate, unit, billing, latest, highlightedDate, onSelect }: {
+  estimate: ReturnType<typeof trackerEstimate>; unit: string; billing?: Billing; latest?: Reading; highlightedDate?: string; onSelect: (date: string | undefined, monthly: boolean) => void
 }) {
   const [monthly, setMonthly] = useState(false)
   const [cost, setCost] = useState(false)
@@ -45,14 +45,14 @@ function Trend({ estimate, unit, billing, latest, highlightedDate }: {
       <div className="tracker-controls">
         <ChoiceField compact label="Usage period" value={monthly ? 'monthly' : 'cumulative'}
           options={[{ value: 'cumulative', label: 'Cumulative' }, { value: 'monthly', label: 'Monthly' }]}
-          onChange={value => { setMonthly(value === 'monthly'); setSelectedDate(undefined) }}/>
+          onChange={value => { setMonthly(value === 'monthly'); setSelectedDate(undefined); onSelect(undefined, value === 'monthly') }}/>
         <ChoiceField compact label="Chart units" value={showCost ? 'cost' : 'usage'}
           options={[{ value: 'usage', label: unit }, { value: 'cost', label: currency, disabled: !rate }]}
           onChange={value => setCost(value === 'cost')}/>
       </div>
     </header>
     {latest && <div><p className="help">Latest reading · {latest.date}</p>
-      <strong className="tracker-number">{latest.value} <small>{unit}</small></strong></div>}
+      <strong className="tracker-number">{latest.value.replace(/^0+(?=\d)/, '')} <small>{unit}</small></strong></div>}
     {!rate && <p className="help">Set a unit rate in Billing settings to view estimated cost.</p>}
     {first && last ? <figure className="tracker-plot">
       <svg className="chart" viewBox="0 0 368 194" role="img" aria-label={(monthly ? 'Monthly' : 'Cumulative') +
@@ -79,10 +79,10 @@ function Trend({ estimate, unit, billing, latest, highlightedDate }: {
             height: monthly ? 'max(30px, ' + barHeight + '%)' : undefined }}
           aria-label={(projectedPoint ? 'Projected ' : '') + date + ' · ' + label(point.value)}
           aria-pressed={selectedDate === point.date}
-          onClick={() => setSelectedDate(current => current === point.date ? undefined : point.date)} />
+          onClick={() => { const next = selectedDate === point.date ? undefined : point.date; setSelectedDate(next); onSelect(projectedPoint ? undefined : next, monthly) }} />
       })}
       {selected && <output className="chart-tooltip">
-        {dateLabel(selected.date, monthly)} · {label(selected.value)}{selected.date === projection?.end ? ' projected' : ''}
+        {dateLabel(selected.date, monthly)} · {label(selected.value)}{selected.date === projection?.end ? ' projected' : ''}{monthly && 'days' in selected ? ' · ' + selected.days + ' days covered' : ''}
       </output>}
     </figure> : <p className="help">{monthly ? 'Add readings on two different dates to see monthly usage.' : 'Add a dated meter reading to start the chart.'}</p>}
   </div>
@@ -133,11 +133,13 @@ export function Forecast(props: Props) {
   const {house, houses, readings, utility} = props
   const [form,setForm] = useState<'billing'|'reading'|'delete'>(), [entry,setEntry] = useState<Reading>()
   const [deleteError, setDeleteError] = useState('')
+  const [selectedChart, setSelectedChart] = useState<{date: string; monthly: boolean}>()
   const history = readings.filter(r=>r.house===house?.id && r.utility===utility)
   const recent = [...history].reverse().sort((a,b)=>b.date.localeCompare(a.date))
   const unlinked = readings.filter(r=>!r.house && r.utility===utility)
   const billing = house?.billing?.[utility], estimate = trackerEstimate(history,billing)
   const unit = units[utility], latest = recent[0], projection = estimate.projection
+  const previous = latest && recent.find(r => r.date < latest.date)
   const highlighted = history.find(r => r.id === props.highlightedReading)
   const focusReading = highlighted ?? latest
   const formatCost = currencyFormatter(billing?.currency).format
@@ -145,7 +147,7 @@ export function Forecast(props: Props) {
   function openReading(r?: Reading) { setEntry(r); setForm('reading') }
   return <section className="stack tracker">
     <div className="forecast-top">
-      {house ? <ChoiceField label="House" value={house.id} onChange={id=>id==='new'?props.onAddHouse():props.onHouse(id)}
+      {house ? <ChoiceField label="Location" value={house.id} onChange={id=>id==='new'?props.onAddHouse():props.onHouse(id)}
         options={[...houses.map(h=>({value:h.id,label:h.name})),{value:'new',label:'Add a house…'}]}/>
         : <button className="btn primary" onClick={props.onAddHouse}>Add a house</button>}
       <UtilitySwitch value={utility} onChange={props.onUtility}/>
@@ -154,22 +156,32 @@ export function Forecast(props: Props) {
       <div className="tracker-grid">
         <section className="panel">
           <Trend key={JSON.stringify([house.id, utility, focusReading?.id, focusReading?.date, focusReading?.value])}
-            estimate={estimate} unit={unit} billing={billing} latest={latest} highlightedDate={focusReading?.date}/>
+            estimate={estimate} unit={unit} billing={billing} latest={latest} highlightedDate={focusReading?.date}
+            onSelect={(date, monthly) => setSelectedChart(date ? {date, monthly} : undefined)}/>
+          {latest && previous && <p className="help">{number.format(Number(latest.value) - Number(previous.value))} {unit} over {day(latest.date)-day(previous.date)} days since previous reading</p>}
         </section>
         <section className="inset estimate stack"><h2>Next billing cycle</h2>
           {projection ? <>
             <p>{formatBillingDate(projection.start)} – {formatBillingDate(projection.end)}</p>
             <strong className="tracker-number">{rate > 0 ? formatCost(projection.usage * rate) : number.format(projection.usage)+' '+unit}</strong>
-            <p className="help">{number.format(projection.usage)} {unit} over {day(projection.end)-day(projection.start)} days · {number.format(estimate.dailyUse!)} {unit}/day</p>
+            <p className="help">{number.format(projection.usage)} {unit} over {day(projection.end)-day(projection.start)} days · {number.format(estimate.dailyUse!)} {unit}/day · {projection.method === 'regression' ? 'Linear regression' : 'Daily average'}</p>
           </> : <p>{estimate.hint}</p>}
+          {!projection && estimate.points.length < 2 && <button className="btn self-start" onClick={() => openReading()}>Add earlier reading</button>}
           {billing && <p className="help">Closing day {billing.closingDay} · {billing.rate ? formatCost(rate)+'/'+unit : 'Rate unset'}</p>}
-          <button className="btn self-start" onClick={()=>setForm('billing')}>Billing settings</button>
+          <button className="btn self-start" onClick={()=>setForm('billing')}>{billing ? 'Billing settings' : 'Set closing day'}</button>
         </section>
       </div>
       <section className="panel stack"><div className="tracker-head"><h2>Previous records</h2>
-        <button className="btn" onClick={()=>openReading()}>Add reading</button></div>
+        <div className="row wrap"><button className="text-button" disabled={!recent.length} onClick={() => {
+          const escape = (value: string) => '"' + value.replaceAll('"', '""') + '"'
+          const csv = ['Date,Reading,Unit,House', ...recent.map(r => [r.date, r.value, unit, house.name].map(escape).join(','))].join('\r\n')
+          const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+          const anchor = document.createElement('a')
+          anchor.href = url; anchor.download = 'meter-readings.csv'; anchor.click()
+          setTimeout(() => URL.revokeObjectURL(url), 1000)
+        }}>Export CSV</button><button className="btn" onClick={()=>openReading()}>Add reading</button></div></div>
         {recent.length ? <table className="tracker-table"><thead><tr><th>Date</th><th>Reading ({unit})</th><th><span className="sr-only">Actions</span></th></tr></thead>
-          <tbody>{recent.map(r=><tr key={r.id} className={r.id === highlighted?.id ? 'highlighted-record' : undefined}>
+          <tbody>{recent.map(r=><tr key={r.id} id={"reading-" + r.id} tabIndex={-1} className={(selectedChart ? (selectedChart.monthly ? r.date.slice(0,7) === selectedChart.date.slice(0,7) : r.date === selectedChart.date) : r.id === highlighted?.id) ? 'highlighted-record' : undefined}>
             <td>{r.date}</td><td>{r.value}</td><td><div className="record-actions">
               <button className="text-button" aria-label={'Edit '+r.date+' reading '+r.value} onClick={()=>openReading(r)}>Edit</button>
               <button className="text-button" aria-label={'Delete '+r.date+' reading '+r.value} onClick={() => {

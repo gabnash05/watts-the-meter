@@ -1,31 +1,45 @@
 import 'react-day-picker/style.css'
-import { useId, useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import * as Popover from '@radix-ui/react-popover'
 import * as Select from '@radix-ui/react-select'
 import { DayPicker } from 'react-day-picker'
 
 type Choice = { value: string; label: string; disabled?: boolean }
 
-export function ChoiceField({ label, value, options, onChange, disabled, placeholder, compact }: {
+export function ChoiceField({ label, value, options, onChange, disabled, placeholder, compact, renderPreview }: {
   label: string; value: string; options: Choice[]; onChange: (value: string) => void
   disabled?: boolean; placeholder?: string; compact?: boolean
+  renderPreview?: (value: string) => ReactNode
 }) {
   const id = useId()
+  const [highlighted, setHighlighted] = useState<string>()
+  const viewport = <Select.Viewport className="choice-options">
+      {options.map(option => <Select.Item key={option.value} value={'/' + option.value} className="choice-option" disabled={option.disabled}
+        onFocus={renderPreview ? () => {
+          if (matchMedia('(any-hover: hover)').matches) setHighlighted(option.value)
+        } : undefined}
+        onBlur={renderPreview ? () => setHighlighted(undefined) : undefined}>
+        <Select.ItemIndicator className="choice-mark">✓</Select.ItemIndicator>
+        <Select.ItemText>{option.label}</Select.ItemText>
+      </Select.Item>)}
+    </Select.Viewport>
   // Prefix values because the empty string is a real choice for unlinked readings.
   return <div className="field">
     <label htmlFor={id} className={compact ? "sr-only" : undefined}>{label}</label>
     <Select.Root value={options.some(option => option.value === value) ? '/' + value : ''}
-      onValueChange={key => onChange(key.slice(1))} disabled={disabled || !options.length}>
+      onValueChange={key => onChange(key.slice(1))} disabled={disabled || !options.length}
+      onOpenChange={renderPreview ? open => { if (!open) setHighlighted(undefined) } : undefined}>
       <Select.Trigger className={compact ? "choice-trigger choice-compact" : "choice-trigger"} id={id}>
         <Select.Value placeholder={placeholder}/><Select.Icon className="choice-arrow">▾</Select.Icon>
       </Select.Trigger>
-      <Select.Content className={compact ? "choice-menu choice-compact-menu" : "choice-menu"} position="popper" align={compact ? "end" : "start"} sideOffset={3} collisionPadding={8}>
-        <Select.Viewport className="choice-options">
-          {options.map(option => <Select.Item key={option.value} value={'/' + option.value} className="choice-option" disabled={option.disabled}>
-            <Select.ItemIndicator className="choice-mark">✓</Select.ItemIndicator>
-            <Select.ItemText>{option.label}</Select.ItemText>
-          </Select.Item>)}
-        </Select.Viewport>
+      <Select.Content className={compact ? 'choice-menu choice-compact-menu' : renderPreview ? 'choice-menu choice-preview-menu' : 'choice-menu'}
+        position="popper" align={compact || renderPreview ? 'end' : 'start'} sideOffset={3} collisionPadding={8}>
+        {renderPreview ? <div className="choice-preview-layout">
+          <div className="choice-preview" aria-hidden="true">
+            {highlighted !== undefined && renderPreview(highlighted)}
+          </div>
+          {viewport}
+        </div> : viewport}
       </Select.Content>
     </Select.Root>
   </div>

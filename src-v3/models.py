@@ -56,10 +56,20 @@ class Reader:
         self.transform = reader_transform(config["img_size"])
 
     @torch.inference_mode()
-    def read_many(self, images):
+    def decode_many(self, images):
         batch = torch.stack([self.transform(image) for image in images]).to(self.device)
         scores = self.model(self.tokenizer, batch).softmax(-1)
-        return self.tokenizer.decode(scores)[0]
+        return self.tokenizer.decode(scores)
+
+    def read_many(self, images):
+        return self.decode_many(images)[0]
+
+    def read_many_with_confidence(self, images):
+        labels, probabilities = self.decode_many(images)
+        # The tokenizer includes EOS. A geometric mean keeps scale comparable across lengths.
+        scores = [float(tokens.clamp_min(1e-12).log().mean().exp()) if label else None
+                  for label, tokens in zip(labels, probabilities, strict=True)]
+        return list(zip(labels, scores, strict=True))
 
     def read(self, image):
         return self.read_many([image])[0]

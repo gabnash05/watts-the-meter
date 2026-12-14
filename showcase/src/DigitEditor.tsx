@@ -1,12 +1,23 @@
-import { useRef, useState, type SyntheticEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react'
 import * as Slider from '@radix-ui/react-slider'
-import { validReading } from './domain'
+import { formatReading, splitReading, validReading, type ReadingDraft } from './domain'
 
-export function DigitEditor({value, unit, disabled, change}: {
-  value: string; unit: string; disabled: boolean; change: (value: string) => void
+export function DigitEditor({ reading, unit, disabled, change }: {
+  reading: ReadingDraft; unit: string; disabled: boolean; change: (reading: ReadingDraft) => void
 }) {
+  const { value, syntheticZero } = reading
   const input = useRef<HTMLInputElement>(null)
   const [selection, setSelection] = useState<{ start: number; end: number }>()
+  const wheels = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (!selection || document.activeElement !== input.current) return
+    const row = wheels.current
+    const wheel = row?.querySelector<HTMLElement>('[data-selected], [data-caret]')
+    if (!row || !wheel) return
+    const bounds = row.getBoundingClientRect(), target = wheel.getBoundingClientRect()
+    if (target.left < bounds.left) row.scrollLeft -= bounds.left - target.left + 4
+    else if (target.right > bounds.right) row.scrollLeft += target.right - bounds.right + 4
+  }, [selection, value])
   function trackSelection(event: SyntheticEvent<HTMLInputElement>) {
     const { selectionStart, selectionEnd } = event.currentTarget
     setSelection({ start: selectionStart ?? 0, end: selectionEnd ?? 0 })
@@ -19,22 +30,11 @@ export function DigitEditor({value, unit, disabled, change}: {
     field.setSelectionRange(index, index + 1)
     setSelection({ start: index, end: index + 1 })
   }
-  const prefixed = useRef<string | null>(null)
-  const syntheticZero = prefixed.current === value && value.startsWith('0.')
-  const digits = syntheticZero ? value.slice(2) : value.replace('.', '')
-  const split = syntheticZero ? 0 : value.includes('.') ? value.indexOf('.') : digits.length
+  const { digits, point: split } = splitReading(reading)
   const min = 0, max = digits.length
-  function format(raw: string, position: number) {
-    if (position === 0) {
-      prefixed.current = '0.' + raw
-      return prefixed.current
-    }
-    prefixed.current = null
-    return raw.slice(0, position) + (position < raw.length ? '.' + raw.slice(position) : '')
-  }
   function step(i: number, by: number) {
     const digit = (Number(digits[i]) + by + 10) % 10
-    change(format(digits.slice(0, i) + digit + digits.slice(i + 1), split))
+    change(formatReading(digits.slice(0, i) + digit + digits.slice(i + 1), split))
   }
   const usable = validReading(value)
   return <div className="digit-editor">
@@ -45,12 +45,11 @@ export function DigitEditor({value, unit, disabled, change}: {
       onBlur={() => setSelection(undefined)} onChange={event => {
         const next = event.target.value.replace(',', '.')
         if (!/^\d*(?:\.\d*)?$/.test(next)) return
-        prefixed.current = null
         trackSelection(event)
-        change(next)
+        change({ value: next, syntheticZero: syntheticZero && next.startsWith('0.') })
       }}/>
     {usable && <>
-      <div className="drums" aria-label="Adjust individual digits">
+      <div className="drums" ref={wheels} aria-label="Adjust individual digits">
         {split === 0 && <span className="prefix-decimal">0<span>.</span></span>}
         {Array.from(digits, (digit, i) => {
           const index = i + (syntheticZero ? 2 : Number(i >= split))
@@ -69,7 +68,7 @@ export function DigitEditor({value, unit, disabled, change}: {
       </div>
       <div className="scale-label">Decimal point</div>
       {max > min && <Slider.Root className="decimal-slider" min={min} max={max} step={1}
-        disabled={disabled} value={[split]} onValueChange={([n]) => change(format(digits,n))}>
+        disabled={disabled} value={[split]} onValueChange={([n]) => change(formatReading(digits, n))}>
         <Slider.Track className="scale-track"><Slider.Range /></Slider.Track>
         <Slider.Thumb className="scale-thumb" aria-label="Decimal point position" aria-valuetext={value}/>
       </Slider.Root>}

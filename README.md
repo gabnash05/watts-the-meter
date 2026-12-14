@@ -4,6 +4,10 @@ A CSC173 intelligent systems project that reads a household utility meter from a
 
 The first deliverable is a fine-tuned vision model evaluated on full photos, with electricity meters as the primary use case. The [product requirements and model plan](docs/PRD.md) describe the experiments, candidate datasets, diagrams and agreed evaluation criteria.
 
+## Run the application
+
+[View the final project](https://gabnash05.github.io/nasayao-csc173-repository/final-project/) and [download the matching source, model weights and checksums](https://github.com/gabnash05/nasayao-csc173-repository/releases/tag/watts-v4). Extract both archives into one folder. Follow the [showcase installation instructions](showcase/README.md) for Windows, Linux, or macOS on Apple silicon. The Linux and macOS launchers are `bash showcase/setup.sh` and `bash showcase/start.sh`. Windows uses `.\showcase\start.ps1` after runtime setup.
+
 ## Local Python setup
 
 Install [uv](https://docs.astral.sh/uv/) and Python 3.12. From the repository root, run these PowerShell commands to keep the environment and package cache on the project drive.

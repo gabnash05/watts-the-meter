@@ -1,18 +1,63 @@
 # Watt’s the Meter? showcase
 
-Run from the project root:
+Extract the matching source and v4 weights archives into one directory. Run these commands from that directory. The downloadable application uses the shared detector and the best-overall reader. The training workflows have separate GPU requirements.
+
+### Linux and macOS
+
+Install uv. The Bash scripts use Python 3.12 and CPU inference on Linux and Apple silicon Macs. The source ZIP includes the compiled interface. A checkout without the compiled interface also needs Node.js 22.12 or later and npm.
+
+```bash
+bash showcase/setup.sh
+bash showcase/start.sh
+```
+
+Run setup once. For later launches, use `bash showcase/start.sh`. The launcher accepts the Python server options, including `--port 8765`, `--bind 0.0.0.0`, `--cert` and `--key`.
+
+### Windows
+
+Install uv, Node.js 22.12 or later, and npm. In a fresh installation, prepare the CPU runtime in PowerShell. For a compatible NVIDIA GPU, replace `cpu` in the PyTorch index URL with `cu118`.
+
+```powershell
+uv sync --locked
+uv venv --python 3.12 .local-data/training/detector-env
+$det = '.local-data/training/detector-env/Scripts/python.exe'
+uv pip install --python $det --index-url https://download.pytorch.org/whl/cpu torch==2.7.1 torchvision==0.22.1
+uv pip install --python $det torch==2.7.1 torchvision==0.22.1 ultralytics==8.3.200 'timm>=1.0.15,<1.1'
+```
+
+Start the application in PowerShell.
 
 ```powershell
 .\showcase\start.ps1
 ```
 
-Open http://127.0.0.1:8765. For a phone on the same trusted Wi-Fi, run:
+### Browser access
+
+Open http://127.0.0.1:8765. For a phone on the same trusted Wi-Fi, use `bash showcase/start.sh --bind 0.0.0.0` on Linux or macOS. On Windows, run the following command.
 
 ```powershell
 .\showcase\start.ps1 -Bind 0.0.0.0
 ```
 
 Open the laptop’s LAN address on port 8765. On phones, **Take photo** opens the device’s capture picker and **Upload photo** opens the gallery. This works on a plain LAN URL. Desktop live camera preview needs localhost or HTTPS. The server accepts JPEG, PNG, and WebP photos up to 20 MiB.
+
+## Live scan
+
+At localhost or a trusted HTTPS address, **Live scan** opens the camera and checks one frame at a time. The latest detected box sits over the video and the predicted digits appear below it. Two consecutive matching reads show **Reading stable**. The camera keeps running until you select **Review reading**. Review uses the exact frame that produced the displayed prediction. Preview frames are not added to the server photo cache.
+
+For a phone on the laptop hotspot, use a PEM certificate and private key matching the hotspot address or hostname, and trusted by the phone:
+
+```powershell
+.\showcase\start.ps1 -Bind 192.168.137.1 -Cert <certificate.pem> -Key <private-key.pem>
+```
+
+Open the corresponding HTTPS URL on port 8765. The HTTP version still supports native photo capture and upload.
+
+## Dev mode and confidence
+
+Turn on **Dev mode** in Settings to show the Reader heatmap below the crop preview and the Detector heatmap below the crop editor. YOLO uses Grad-CAM for the original register box. PARSeq-Tiny maps input sensitivity for the whole reading or a digit chosen from the heatmap menu. The older OCR readers use occlusion maps. Each map uses its own color scale. After rereading an adjusted crop, generate a new reader map for that crop. Heatmaps are available in Review after live capture.
+
+**Model confidence** expands to show available digit scores. They describe the model output and are not calibrated probabilities of a correct meter reading. Hand-edited digits have no model score. The older readers can provide an overall score without individual digit scores.
 
 ## Use the showcase
 
@@ -26,9 +71,25 @@ Readings and cycle details are stored in this browser for this origin. Phones an
 
 - The React screens and shared TypeScript components are in src/. Visual tokens and controls come from mobile/design/Watts-The-Meter-Design-System.zip.
 - Run npm ci and npm run build inside showcase/ to check types and build dist/. The Python server serves that bundle and the API from one origin. For frontend development, run npm run dev while the Python server listens on port 8765.
-- **Settings** lists available checkpoints and Dryad test photos. The v3 workflow uses the electricity detector with PARSeq-Tiny and loads the water detector when first requested. Models remain resident between requests. Crop refresh uses original-resolution pixels and skips detection.
-- Requires Node.js 20.19+ or 22.12+, the project’s Windows Python environments, and local model artifacts.
+- **Settings** lists available checkpoints. With **Dev mode** on, **Test photos** below **Upload photo** lists the local full-photo benchmark images and supplemental rolling electricity examples in `samples-2/`. The SIPL validation photos include rolling counters. The picker labels rolling and LCD electricity samples and loads the matching meter type. The v3 workflow uses the electricity detector with PARSeq-Tiny and loads the water detector when first requested. Models remain resident between requests. Crop refresh uses original-resolution pixels and skips detection.
+- Rebuild the interface with Node.js 22.12 or later after editing frontend sources.
 
+
+## Electricity forecast method
+
+The estimate uses the average daily change by default. With at least eight distinct reading dates across at least 90 days, it also fits a slope to cumulative readings against elapsed days. Each historical check predicts the next reading from the last known value using only earlier records. Checks use gaps between half and one and a half times the target billing-cycle length. Regression is used when it wins a majority of at least three checks and lowers the mean absolute error by at least 5%. Forecast shows which method it used. Water forecasts use the daily average.
+
+## Local model storage
+
+Choose these independently in **Settings**, then select **Apply models**.
+
+| Option | Checkpoint |
+| --- | --- |
+| v4/yolo11n-shared | .local-data/v4/full-training/detector/weights/best.pt |
+| v4/parseq-tiny | .local-data/v4/full-training/reader-20epoch/best-overall.pt |
+| v4/parseq-tiny-wide | .local-data/v4/full-training/reader-20epoch/best-wide.pt |
+
+The shared v4 detector handles both electricity and water when selected. The v4 reader uses the existing PARSeq-Tiny runtime in .local-data/v3. The app starts with the v3 electricity detector and the v4 overall reader when available. The model catalog reads the original training outputs directly. Keep them under .local-data so checkpoints, reports, and dataset artifacts stay out of Git. Recipe trial and resume checkpoints do not appear as v4 showcase options.
 
 ## Photo transport
 

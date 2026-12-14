@@ -15,8 +15,8 @@ function shift([l,t,r,b]:Box, [w,h]:number[], edge:Edge, dx:number, dy:number):B
     edge.includes('e') ? clamp(r+dx,l+1,w) : r, edge.includes('s') ? clamp(b+dy,t+1,h) : b]
 }
 
-export function CropEditor({result, read, accept, lock}: {
-  result:Result; read:(box:Box)=>Promise<Result>; accept:(next:Result)=>void; lock:(pending:boolean)=>void
+export function CropEditor({result, read, accept, lock, manualEdits}: {
+  result:Result; manualEdits?: boolean; read:(box:Box)=>Promise<Result>; accept:(next:Result)=>void; lock:(pending:boolean)=>void
 }) {
   const centered = useRef(false)
   const original = useRef(initialBox(result))
@@ -47,7 +47,7 @@ export function CropEditor({result, read, accept, lock}: {
         setStatus('Reading crop…')
         try {
           const next=await read(selected)
-          if(version===revision.current) { accept(next); setStatus(next.digits ? 'Reading updated' : 'Digits unclear. Enter the reading.') }
+          if(version===revision.current) { accept(next); setStatus(manualEdits ? 'Manual edits kept.' : next.digits ? 'Reading updated.' : 'Digits unclear. Enter the reading.') }
         } catch(error) { if(version===revision.current) setStatus(message(error)) }
         finally { if(version===revision.current) lock(false) }
       })
@@ -77,6 +77,25 @@ export function CropEditor({result, read, accept, lock}: {
     el.addEventListener('wheel',wheel,{passive:false})
     return ()=>el.removeEventListener('wheel',wheel)
   },[zoom])
+  function initializeView() {
+    if (centered.current) return
+    centered.current = true
+    if (scale.current !== 1) return
+
+    const viewport = frame.current!, image = stage.current!
+    const bounds = viewport.getBoundingClientRect()
+    const cropWidth = (r - l) / w * image.offsetWidth
+    const cropHeight = (b - t) / h * image.offsetHeight
+    // Allow room for handles and the surrounding register before magnifying.
+    const initialZoom = result.box && cropWidth > 0 && cropHeight > 0
+      ? clamp(Math.min(viewport.clientWidth / cropWidth, viewport.clientHeight / cropHeight) * 0.75, 1, 1.5)
+      : 1
+    zoomAt(initialZoom, {
+      x: bounds.left + viewport.clientWidth / 2,
+      y: bounds.top + viewport.clientHeight / 2,
+    }, { x: (l + r) / (2 * w), y: (t + b) / (2 * h) })
+  }
+
   function centerZoom(by:number) {
     const bounds=frame.current!.getBoundingClientRect()
     zoomAt(scale.current*by,{x:bounds.left+bounds.width/2,y:bounds.top+bounds.height/2})
@@ -135,12 +154,7 @@ export function CropEditor({result, read, accept, lock}: {
             step*(Number(e.key==='ArrowDown')-Number(e.key==='ArrowUp'))))
           if(changed.current) refresh(500)
         }}>
-        <img src={result.photo} alt="Original meter photo" draggable={false} onLoad={()=>{
-          if(centered.current) return
-          centered.current=true
-          const viewport=frame.current!, image=stage.current!
-          viewport.scrollTop=(t+b)/(2*h)*image.offsetHeight-viewport.clientHeight/2
-        }}/>
+        <img src={result.photo} alt="Original meter photo" draggable={false} onLoad={initializeView}/>
         <div className="crop-box" data-edge="move" tabIndex={0} role="group" aria-label="Move crop with arrow keys"
           style={{left:l/w*100+'%',top:t/h*100+'%',width:(r-l)/w*100+'%',height:(b-t)/h*100+'%'}}>
           {Object.entries(edges).map(([edge,label])=><button key={edge} className="crop-handle" data-edge={edge} aria-label={'Resize from '+label}/>)}

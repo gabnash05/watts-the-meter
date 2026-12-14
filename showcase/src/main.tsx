@@ -2,8 +2,9 @@ import { ChoiceField } from './Fields'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { api, getSettings, message, photoCaptureDate, readPhoto, type Source } from './api'
-import { load, persist, readingOrderIssue, today, validReading, validReadingDate, type Billing, type Data, type Result, type Settings, type Utility } from './domain'
+import { conflictingReading, formatReading, load, persist, readingOrderIssue, splitReading, today, validReading, validReadingDate, type Billing, type Data, type Reading, type ReadingDraft, type Result, type Settings, type Utility } from './domain'
 import { Scan } from './Scan'
+import { Landing } from './Landing'
 import { ChangeUtility, Review } from './Review'
 import { Forecast } from './Forecast'
 import { CropEditor } from './CropEditor'
@@ -13,11 +14,12 @@ import './components.css'
 import './app.css'
 import './instrument.css'
 
-type Screen = 'scan' | 'review' | 'forecast'
+type Screen = 'home' | 'scan' | 'review' | 'forecast'
 const routes: Screen[] = ['scan', 'review', 'forecast']
 const titles = { scan: 'Scan Meter', review: 'Review reading', forecast: 'Bill forecast' }
 function route(): Screen {
   const value = location.hash.slice(1)
+  if (!value) return 'home'
   return routes.includes(value as Screen) ? value as Screen : 'scan'
 }
 const id = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), word => word.toString(16).padStart(8, '0')).join('')
@@ -28,12 +30,31 @@ function App() {
   const [settings, setSettings] = useState<Settings>()
   const [source, setSource] = useState<Source>()
   const [result, setResult] = useState<Result>()
-  const [utility, setUtility] = useState<Utility>('electricity')
+  const [detectorResult, setDetectorResult] = useState<Result>()
+  const [predictionRevision, advancePrediction] = useState(0)
+  const [detectorRevision, advanceDetection] = useState(0)
+  const [explain, setExplain] = useState(() => {
+    try { return localStorage.getItem('watts-explain') === 'on' } catch { return false }
+  })
+
+  function toggleExplain(next: boolean) {
+    setExplain(next)
+    try { localStorage.setItem('watts-explain', next ? 'on' : 'off') } catch { /* Use the setting for this session. */ }
+  }
+  const [utility, setUtility] = useState<Utility>(data.scanDefaults?.utility ?? 'electricity')
+  const [scanFailed, setScanFailed] = useState(false)
+  const [dateOrigin, setDateOrigin] = useState<'photo' | 'today' | 'manual'>('today')
+  const [savedScan, setSavedScan] = useState(false)
+  const [deleted, setDeleted] = useState<{ reading: Reading; position: number }>()
+  const [conflictLocation, setConflictLocation] = useState<string>()
   const [highlightedReading, setHighlightedReading] = useState<string>()
   const [forecastUtility, setForecastUtility] = useState<Utility>('electricity')
   const [readingDate, setReadingDate] = useState(today)
-  const [value, setValue] = useState('')
-  const [house, setHouse] = useState(data.current)
+  const [reading, setReading] = useState<ReadingDraft>({ value: '' })
+  const { value } = reading
+  const [modelReading, setModelReading] = useState<ReadingDraft>({ value: '' })
+  const [saveConflict, setSaveConflict] = useState<{ message: string; reading: Reading }>()
+  const [house, setHouse] = useState(data.scanDefaults?.house ?? data.current)
   const [edited, setEdited] = useState(false)
   const [pending, setPending] = useState<Utility>()
   const [working, setBusy] = useState('')
@@ -45,11 +66,11 @@ function App() {
   useEffect(() => {
     if (!confirmation && (!error || sheet || pending)) return
     const timer = window.setTimeout(() => {
-      setConfirmation('')
+      setConfirmation(''); setSavedScan(false); setDeleted(undefined)
       if (!sheet && !pending) setError('')
-    }, error ? 6500 : 3200)
+    }, error ? 6500 : savedScan || deleted ? 9000 : 3200)
     return () => window.clearTimeout(timer)
-  }, [confirmation, error, sheet, pending])
+  }, [confirmation, error, sheet, pending, savedScan, deleted])
   const main = useRef<HTMLElement>(null)
   const changing = useRef(false)
   const localPreview = source && 'file' in source ? source.preview : undefined
@@ -83,6 +104,7 @@ function App() {
 
   function go(next: Screen) {
     setScreen(next)
+    setConflictLocation(undefined)
     if (location.hash !== '#' + next) history.pushState(null, '', '#' + next)
     requestAnimationFrame(() => {
       main.current?.focus({ preventScroll: true })
@@ -92,7 +114,24 @@ function App() {
 
   function resetScan() {
     setSource(undefined); setResult(undefined); setConfirmation(''); setError('')
+    setScanFailed(false); setSavedScan(false); setDeleted(undefined); setSaveConflict(undefined)
     go('scan')
+  }
+
+  function usePrediction(next: Result, selected: Utility) {
+    const nextValue = formatSuggestion(next.digits ?? '', selected, house)
+    setResult(next); setDetectorResult(next); setUtility(selected)
+    advancePrediction(value => value + 1); advanceDetection(value => value + 1)
+    setReading(nextValue); setModelReading(nextValue); setEdited(false)
+  }
+
+  function reviewLiveFrame(file: File, prediction: Result) {
+    const preview = URL.createObjectURL(file)
+    setSource({ file, preview })
+    usePrediction({ ...prediction, photo: preview }, utility)
+    setReadingDate(today()); setDateOrigin('today')
+    setScanFailed(false); setError(''); setConfirmation(''); setSaveConflict(undefined)
+    go('review')
   }
 
   async function run(input: Source, selected: Utility, action: 'scan' | 'utility') {
@@ -102,30 +141,31 @@ function App() {
       return
     }
     const selectedAt = performance.now()
+    if (action === 'scan') setUtility(selected)
     if (action === 'scan') {
-      if ('file' in input) input = { ...input, preview: URL.createObjectURL(input.file) }
+      if ('file' in input && !input.preview) input = { ...input, preview: URL.createObjectURL(input.file) }
       setSource(input)
+      setScanFailed(false); setResult(undefined)
     }
     changing.current = true
     setBusy('Reading meter…')
-    setError(''); setConfirmation('')
+    setError(''); setConfirmation(''); setSaveConflict(undefined)
     try {
       const [next, captured] = await Promise.all([
         readPhoto(input, selected, undefined, action === 'scan' ? undefined : result?.photoId),
         action === 'scan' && 'file' in input ? photoCaptureDate(input.file) : undefined,
       ])
       if (!next.photo) next.photo = ('file' in input && input.preview) || result?.photo || ''
-      const nextValue = formatSuggestion(next.digits ?? '', selected, action === 'scan' ? data.current : house)
-      setResult(next)
-      setUtility(selected)
-      setValue(nextValue); setEdited(false)
+      usePrediction(next, selected)
       if (action === 'scan') {
         setReadingDate(captured ?? today())
-        setHouse(data.current); setSheet(undefined); go('review')
+        setDateOrigin(captured ? 'photo' : 'today')
+        setSheet(undefined); go('review')
         requestAnimationFrame(() => requestAnimationFrame(() =>
           performance.measure('meter-selection-to-review', { start: selectedAt })))
       }
     } catch (problem) {
+      if (action === 'scan') setScanFailed(true)
       setError(message(problem))
       try { setSettings(await getSettings()) } catch { /* Keep the photo and inputs available for retry. */ }
     } finally {
@@ -139,29 +179,46 @@ function App() {
     setData(next)
   }
 
-  function formatSuggestion(digits: string, selected: Utility, selectedHouse: string, reference?: string) {
-    if (!/^[0-9]+$/.test(digits)) return digits
+  function formatSuggestion(digits: string, selected: Utility, selectedHouse: string, reference?: string): ReadingDraft {
+    if (!/^[0-9]+$/.test(digits)) return { value: digits }
     const prior = [...data.readings].reverse().find(reading => reading.utility === selected && reading.house === selectedHouse)
     const places = (reference ?? prior?.value)?.split('.')[1]?.length ?? 0
-    if (!places) return digits
-    const position = Math.max(0, digits.length - places)
-    return (digits.slice(0, position) || '0') + '.' + digits.slice(position).padStart(places, '0')
+    const padded = digits.padStart(places, '0')
+    return formatReading(padded, padded.length - places)
+  }
+
+  function resetDigits() {
+    const { digits, point } = splitReading(reading)
+    const original = splitReading(modelReading).digits
+    const next = digits ? formatReading(original, Math.max(0, original.length - (digits.length - point))) : modelReading
+    setReading(next)
+    setEdited(next.value !== modelReading.value)
+    setSaveConflict(undefined)
   }
 
   function selectReadingHouse(next: string) {
     setHouse(next)
-    if (result?.digits && !edited) setValue(formatSuggestion(result.digits, utility, next))
+    setSaveConflict(undefined)
+    if (result?.digits) {
+      const formatted = formatSuggestion(result.digits, utility, next)
+      setModelReading(formatted)
+      if (!edited) setReading(formatted)
+    }
   }
 
   function save() {
     if (!validReading(value) || !validReadingDate(readingDate) || busy) return
     const record = { id: id(), utility, value, house, date: readingDate }
     const issue = readingOrderIssue(record, data.readings)
-    if (issue) { setError(issue); return }
+    if (issue) {
+      const reading = conflictingReading(record, data.readings)
+      if (reading) setSaveConflict({ message: issue, reading })
+      return
+    }
     try {
-      store({ ...data, readings: [...data.readings, record], current: house || data.current })
-      setResult(undefined); setSource(undefined); setError('')
-      setConfirmation('Reading saved.')
+      store({ ...data, readings: [...data.readings, record], current: house || data.current, scanDefaults: { utility, house } })
+      setResult(undefined); setSource(undefined); setError(''); setSaveConflict(undefined)
+      setDeleted(undefined); setSavedScan(true); setConfirmation('Reading saved.')
       if (house) {
         setForecastUtility(utility)
         setHighlightedReading(record.id)
@@ -179,7 +236,7 @@ function App() {
     setSheet(undefined)
   }
 
-  const selectedHouse = data.houses.find(item => item.id === data.current) ?? data.houses[0]
+  const selectedHouse = data.houses.find(item => item.id === (conflictLocation ?? data.current)) ?? data.houses[0]
   function saveBilling(billing: Billing) {
     if (!selectedHouse) return
     store({ ...data, houses: data.houses.map(item => item.id === selectedHouse.id
@@ -187,6 +244,8 @@ function App() {
   }
 
   const ready = settings?.phase === 'Ready' && !busy
+  if (screen === 'home') return <Landing onStart={() => go('scan')} />
+
   return <>
     <header className="masthead">
       <button className="wordmark" disabled={!!busy} onClick={resetScan}><span className="brand-mark" aria-hidden="true"><Icon name="meter" /></span>Watt’s the Meter?</button>
@@ -207,22 +266,47 @@ function App() {
         <div className="screen-heading"><h1>{titles[screen]}</h1></div>
         {screen === 'scan' && settings?.phase === 'Model unavailable' && <Notice error>Meter reader unavailable. Open Settings to reload it.</Notice>}
         {screen === 'scan' && (!settings || settings.phase === 'Loading models') && <p className="startup" role="status">{settings ? 'Loading meter reader…' : 'Connecting to meter reader…'}</p>}
-        {screen === 'scan' && <Scan preview={localPreview} busy={!!busy && busy !== 'Loading models…'} ready={ready}
-          onRead={input => void run(input, 'electricity', 'scan')} />}
-        {screen === 'review' && result && source && <Review result={result} value={value} utility={utility} houses={data.houses}
-          date={readingDate} onDate={setReadingDate}
-          house={house} busy={busy} onValue={next => { setValue(next); setEdited(true) }}
+        {screen === 'scan' && <Scan preview={localPreview} busy={!!busy && busy !== 'Loading models…'} ready={ready && !sheet}
+          utility={utility} onUtility={setUtility} location={<ChoiceField label="Location" value={house} disabled={!!busy}
+            options={[...data.houses.map(item => ({ value: item.id, label: item.name })),
+              { value: '', label: 'Save unlinked' }, { value: 'new', label: 'Add a house…' }]}
+            onChange={next => { if (next === 'new') setSheet('house'); else selectReadingHouse(next) }}/>}
+          onRetry={scanFailed && source ? () => void run(source, utility, 'scan') : undefined}
+          onRead={input => void run(input, utility, 'scan')} onReviewLive={reviewLiveFrame}
+          testPhotos={explain ? settings?.samples : undefined}
+          onTestPhoto={photo => void run({ sample: photo.id }, photo.utility, 'scan')} />}
+        {screen === 'review' && result && source && <Review result={result} reading={reading} utility={utility} houses={data.houses}
+          digitsChanged={splitReading(reading).digits !== splitReading(modelReading).digits} explain={explain} source={source} detectorResult={detectorResult}
+          modelSelection={JSON.stringify(settings?.active)} predictionRevision={predictionRevision} detectorRevision={detectorRevision}
+          date={readingDate} dateSource={dateOrigin}
+          onDate={next => { setReadingDate(next); setDateOrigin('manual'); setSaveConflict(undefined) }}
+          onResetDigits={resetDigits}
+          saveIssue={saveConflict?.message} onSaveIssueNavigate={saveConflict ? () => {
+            setForecastUtility(saveConflict.reading.utility)
+            setHighlightedReading(saveConflict.reading.id)
+            go('forecast')
+            setConflictLocation(saveConflict.reading.house)
+            requestAnimationFrame(() => {
+              const row = document.getElementById('reading-' + saveConflict.reading.id)
+              row?.scrollIntoView({ block: 'center' })
+              row?.focus({ preventScroll: true })
+            })
+          } : undefined}
+          house={house} busy={busy} onValue={next => { setReading(next); setEdited(true); setSaveConflict(undefined) }}
           onUtility={next => {
             if (next === utility) return
             if (edited) setPending(next)
             else void run(source, next, 'utility')
           }} onHouse={next => { if (next === 'new') setSheet('house'); else selectReadingHouse(next) }}
           editor={<fieldset className="editor-field" disabled={!!working}>
-            <CropEditor key={utility} result={result} lock={setCropPending}
+            <CropEditor key={utility} result={result} lock={setCropPending} manualEdits={edited}
               read={box => readPhoto(source, utility, box, result.photoId)}
               accept={next => {
                 setResult({ ...next, photo: next.photo || result.photo })
-                if (!edited) setValue(formatSuggestion(next.digits ?? '', utility, house, value || undefined))
+                advancePrediction(value => value + 1)
+                const formatted = formatSuggestion(next.digits ?? '', utility, house, edited ? modelReading.value || undefined : value || undefined)
+                setModelReading(formatted)
+                if (!edited) { setReading(formatted); setSaveConflict(undefined) }
               }} />
           </fieldset>} onRetake={resetScan} onSave={save} />}
         {screen === 'forecast' && <Forecast house={selectedHouse} houses={data.houses} readings={data.readings} utility={forecastUtility} highlightedReading={highlightedReading}
@@ -246,22 +330,34 @@ function App() {
             setConfirmation(recordId ? 'Reading updated.' : 'Reading saved.')
             go('forecast')
           }} onDelete={recordId => {
-            if (!selectedHouse) return
-            store({ ...data, readings: data.readings.filter(r =>
-              r.id !== recordId || r.house !== selectedHouse.id || r.utility !== forecastUtility) })
-            setConfirmation('Reading deleted.')
+            const position = data.readings.findIndex(r =>
+              r.id === recordId && r.house === selectedHouse?.id && r.utility === forecastUtility)
+            if (position < 0) return
+            const reading = data.readings[position]
+            store({ ...data, readings: data.readings.filter(r => r.id !== recordId) })
+            setSavedScan(false); setDeleted({ reading, position }); setConfirmation('Reading deleted.')
           }} onHouse={next => {
-            try { store({ ...data, current: next }); setError('') }
+            try { store({ ...data, current: next }); setConflictLocation(undefined); setError('') }
             catch { setError('Couldn’t save the selected house on this device.') }
           }} />}
       </main>
     </div>
     {(confirmation || (error && !sheet && !pending)) && <div className="notice-overlay">
-      {error && !sheet && !pending ? <Notice error>{error}</Notice> : <Notice>{confirmation}</Notice>}
+      {error && !sheet && !pending ? <Notice error>{error}</Notice> : <Notice><span className="notice-content">{confirmation}
+        {savedScan && confirmation === 'Reading saved.' && <button className="text-button" onClick={resetScan}>Scan another</button>}
+        {deleted && confirmation === 'Reading deleted.' && <button className="text-button" onClick={() => {
+          try {
+            const readings = [...data.readings]
+            readings.splice(deleted.position, 0, deleted.reading)
+            store({ ...data, readings })
+            setHighlightedReading(deleted.reading.id)
+            setDeleted(undefined); setConfirmation('Reading restored.')
+          } catch { setError('Couldn’t restore this reading on this device.') }
+        }}>Undo</button>}
+      </span></Notice>}
     </div>}
     {sheet === 'house' && <HouseForm onClose={() => setSheet(undefined)} onAdd={addHouse} />}
-    {sheet === 'settings' && settings && <ModelSettings settings={settings} busy={busy} error={error} onClose={() => { setSheet(undefined); setError('') }}
-      onSample={sample => { setSheet(undefined); go('scan'); void run({ sample }, 'water', 'scan') }}
+    {sheet === 'settings' && settings && <ModelSettings settings={settings} explain={explain} onExplain={toggleExplain} busy={busy} error={error} onClose={() => { setSheet(undefined); setError('') }}
       onApply={async choice => {
         setBusy('Loading models…'); setError('')
         try {
@@ -297,13 +393,13 @@ function HouseForm({ onAdd, onClose }: { onAdd: (name: string) => void; onClose:
   </Sheet>
 }
 
-function ModelSettings({ settings, busy, error, onClose, onApply, onSample }: {
+function ModelSettings({ settings, busy, error, onClose, onApply, explain, onExplain }: {
+  explain: boolean; onExplain: (enabled: boolean) => void
   settings: Settings; busy: string; error: string; onClose: () => void
-  onApply: (choice: { detector: string; reader: string }) => void; onSample: (sample: string) => void
+  onApply: (choice: { detector: string; reader: string }) => void
 }) {
   const [choice, setChoice] = useState({ detector: settings.active.detector ?? settings.defaults.detector ?? '',
     reader: settings.active.reader ?? settings.defaults.reader ?? '' })
-  const [sample, setSample] = useState('')
   return <Sheet title="Settings" onClose={onClose} busy={!!busy}>
     <div className="stack">
       {error && <Notice error>{error}</Notice>}
@@ -312,13 +408,8 @@ function ModelSettings({ settings, busy, error, onClose, onApply, onSample }: {
         placeholder="Unavailable" options={settings.choices[stage].map(item => ({ value: item, label: item }))}
         onChange={value => setChoice({ ...choice, [stage]: value })}/>)}
       <button className="btn primary" disabled={!!busy || !choice.detector || !choice.reader} onClick={() => onApply(choice)}>{busy || 'Apply models'}</button>
-      {settings.samples.length > 0 && <details>
-        <summary>Test photos</summary>
-        <div className="stack"><ChoiceField label="Dryad water meters" value={sample} disabled={!!busy}
-          options={[{ value: '', label: 'Choose a photo' }, ...settings.samples.map(item => ({ value: item, label: item }))]}
-          onChange={setSample}/>
-          <button className="btn" disabled={!sample || !!busy || settings.phase !== 'Ready'} onClick={() => onSample(sample)}>Read test photo</button></div>
-      </details>}
+      <label className="explain-setting"><input type="checkbox" checked={explain}
+        onChange={event => onExplain(event.target.checked)} /> Dev mode</label>
     </div>
   </Sheet>
 }
