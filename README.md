@@ -165,6 +165,8 @@ These test results apply to the earlier water-specific models. The different ima
 
 ## Demonstration
 
+[Watch the project demonstration on YouTube](https://youtu.be/grwy84yJbNY).
+
 ### Review a reading
 
 On **Scan**, choose the utility and upload a photograph. The **Review reading** screen displays the detected register beneath the predicted digits. The user can adjust the crop, repeat recognition, correct individual digits, and set the decimal point before saving the dated reading.
