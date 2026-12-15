@@ -8,7 +8,7 @@ Kim Gabriel Nasayao · December 2026
 
 [Download trained weights](https://github.com/gabnash05/nasayao-csc173-repository/releases/download/watts-v4/watts-v4-weights.zip) · [Download matching source](https://github.com/gabnash05/nasayao-csc173-repository/releases/download/watts-v4/watts-source.zip) · [Verify downloads](https://github.com/gabnash05/nasayao-csc173-repository/releases/download/watts-v4/SHA256SUMS.txt) · [Run the app](showcase/README.md)
 
-[Computer vision defense guide](docs/defense.md) · [Training notebooks](notebooks/README.md) · [Compare models](src/validation/review-comparison.ipynb) · [Setup and source guide](docs/workflows.md)
+[Computer vision defense guide](docs/defense.md) · [Training notebooks](src/README.md) · [Compare models](src/validation/review-comparison.ipynb) · [Setup and source guide](docs/workflows.md)
 
 ## Abstract
 

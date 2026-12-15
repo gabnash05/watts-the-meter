@@ -19,8 +19,8 @@ Build the reviewed v1 exports using the [v1 preparation](../v1/1-data-preparatio
 1. [Data exploration](0-data-exploration/README.md) identifies sources, labels and scoring units.
 2. [Detector preparation](1-data-preparation/prepare_detector.py) builds mixed COCO splits from reviewed exports.
 3. [Reader cleaning](2-data-cleaning/clean_reader.py) checks digit strings and excludes duplicate training pixels after reserving held-out crops.
-4. [Training](3-training/) contains separate RF-DETR and PARSeq experiments. The YOLO comparators reuse existing v1 and v2 checkpoints.
-5. [Validation](4-validation/) compares detectors by utility and measures reader exact match.
+4. [Training](3-training) contains separate RF-DETR and PARSeq experiments. The YOLO comparators reuse existing v1 and v2 checkpoints.
+5. [Validation](4-validation) compares detectors by utility and measures reader exact match.
 6. [Meter demo](5-meter-demo/predict.py) maps a detected box to a full-resolution crop and proposes digits for confirmation.
 
 The mixed detector uses up to 448 unique Dryad train photos alongside the eligible electricity photos. Reader training uses all eligible Dryad crops and draws each electricity crop 12 times per epoch. Held-out splits follow the audited inputs. Meter identities are unavailable for many records. Keep the reviewed group decisions and treat the remaining split independence as provisional. The preparation report records manifest hashes and counts.

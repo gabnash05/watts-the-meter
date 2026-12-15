@@ -2,7 +2,7 @@
 
 The small recipe sweep measured runtime, but the completed detector trials all scored 0/40 on the register-crop criterion and no reader result was recorded. The settings below are starting configurations based on the previous successful runs and the full dataset. Use the resulting validation scores to decide what to keep.
 
-Follow [recipe selection](../../../notebooks/v4-06.ipynb), [detector training](../../../notebooks/v4-07.ipynb) and [reader training](../../../notebooks/v4-08.ipynb) to inspect the settings and run the same scripts from Jupyter. The notebook fits use separate practice folders. The commands below use the default folders.
+Follow [recipe selection](v4-06.ipynb), [detector training](v4-07.ipynb) and [reader training](v4-08.ipynb) to inspect the settings and run the same scripts from Jupyter. The notebook fits use separate practice folders. The commands below use the default folders.
 
 ## Run from the repository root
 
@@ -45,6 +45,6 @@ The previous tuned reader used batch 4, two accumulation steps and a configured 
 
 The reader scores stock weights once and evaluates every epoch on all tight and wide validation views. It saves `best-overall.pt` for the highest pooled exact-match rate across all views and `best-wide.pt` for the highest mean of electricity and water wide-view exact-match rates. Ties keep the earlier epoch. Outputs go to `.local-data/v4/full-training/reader-20epoch/`. Use `--resume` with the original settings to resume from `last.ckpt`.
 
-The saved run stopped after epoch 16. The overall checkpoint came from epoch 7 (93.36% pooled exact match) and the wide checkpoint from epoch 12 (82.78% utility-balanced wide exact match). These scores use different denominators. Compare both checkpoints on the same photos in [step 9](../../../notebooks/v4-09.ipynb).
+The saved run stopped after epoch 16. The overall checkpoint came from epoch 7 (93.36% pooled exact match) and the wide checkpoint from epoch 12 (82.78% utility-balanced wide exact match). These scores use different denominators. Compare both checkpoints on the same photos in [step 9](../4-validation/v4-09.ipynb).
 
 For the deployment decision, use the [v4 validation stage](../4-validation/README.md) to score the shared detector and both v4 reader checkpoints on the validation split. The full-photo report uses the detector crop and shows the original photos for the highest and lowest confidence guesses. Neither training script uses the test split for fitting or checkpoint selection.

@@ -1,6 +1,6 @@
 # Watt’s the Meter? · Computer vision defense guide
 
-[Project report](../README.md) · [Training notebooks](../notebooks/README.md) · [Shared comparison](../src/validation/review-comparison.ipynb) · [Run the app](../showcase/README.md)
+[Project report](../README.md) · [Training notebooks](../src/README.md) · [Shared comparison](../src/validation/review-comparison.ipynb) · [Run the app](../showcase/README.md)
 
 ## If you have one minute
 
@@ -27,7 +27,7 @@
 | What did cropping change? | Full frame 8/47, annotated crop 40/47, predicted crop 34/47 | Same paired v4 validation photos and overall reader. The complete pipeline reached 72.34%. |
 | How did versions compare on common examples? | Mixed YOLO + either v4 reader 36/46 (78.26%). Shared v4 YOLO + either v4 reader 33/46 (71.74%). | The cross-version audit applies additional exclusions. Each pairing saw the same 46 photos. |
 
-[Reported metrics and figures](../README.md#experiments-and-results) · [V4 evaluation](../notebooks/v4-09.ipynb) · [Cross-version audit](../src/validation/audit.py)
+[Reported metrics and figures](../README.md#experiments-and-results) · [V4 evaluation](../src/v4/4-validation/v4-09.ipynb) · [Cross-version audit](../src/validation/audit.py)
 
 **Why can 94.14% and 72.34% both be correct?** The first score measures recognition on supplied crops. The second asks both models to work from photos and uses a different subset. For a fair comparison of crop sources, use 40/47 versus 34/47. That is a net difference of six correct readings. To identify exactly which examples changed, compare the individual predictions.
 
@@ -64,7 +64,7 @@ The earlier workflows include PaddleOCR and an RF-DETR Nano detector. Their trai
 
 **Board example.** On a 200 × 100 image, the corners (50, 40) and (150, 60) give center (100, 50), width 100 and height 20. The one-class YOLO label is `0 0.5 0.5 0.5 0.2`. Normalize horizontal values by width and vertical values by height.
 
-[Consolidation](../notebooks/v4-04.ipynb) · [Data audit](../notebooks/v4-05.ipynb) · [Dataset sources and terms](../README.md#references)
+[Consolidation](../src/v4/2-data-cleaning/v4-04.ipynb) · [Data audit](../src/v4/2-data-cleaning/v4-05.ipynb) · [Dataset sources and terms](../README.md#references)
 
 ### Why widen the crops? Did it actually help?
 
@@ -74,7 +74,7 @@ Of 7,275 training readings, 1,780 had alternate views. The sampler alternated ti
 
 **The effect is unresolved.** Both v4 checkpoints came from the same alternating-view run. They tied on exact full-photo readings. To measure the effect, train a tight-only control and an alternating-view model with the same initialization, training IDs, update budget and evaluation photos. Repeat with several seeds and compare paired errors by utility.
 
-[Widening example](../notebooks/v4-03.ipynb) · [View selection and checkpoint example](../notebooks/v4-08.ipynb)
+[Widening example](../src/v4/1-data-preparation/v4-03.ipynb) · [View selection and checkpoint example](../src/v4/3-training/v4-08.ipynb)
 
 ## Training questions
 
@@ -88,7 +88,7 @@ Of 7,275 training readings, 1,780 had alternate views. The sampler alternated ti
 | Selection | Native validation fitness, `best.pt` | Overall exact match at epoch 7 and balanced wide exact match at epoch 12 |
 | Repeatability | Seed 173, deterministic settings | Seed 173, deterministic settings |
 
-[Training configuration](../src/v4/3-training/README.md) · [Detector walkthrough](../notebooks/v4-07.ipynb) · [Reader walkthrough](../notebooks/v4-08.ipynb)
+[Training configuration](../src/v4/3-training/README.md) · [Detector walkthrough](../src/v4/3-training/v4-07.ipynb) · [Reader walkthrough](../src/v4/3-training/v4-08.ipynb)
 
 **What happens during one training step?** A forward pass produces predictions. The loss measures disagreement with labels. Backpropagation computes gradients of the loss with respect to trainable weights. AdamW uses those gradients and running estimates of their moments to update weights, with decoupled weight decay. Validation measures performance without updating weights.
 
@@ -98,7 +98,7 @@ Of 7,275 training readings, 1,780 had alternate views. The sampler alternated ti
 
 **What augmentation was used?** Detector training allowed rotations up to 5°, translation 0.05, scale variation 0.15 and mild color changes. Flips, mosaic and mixup were disabled. Mirroring can reverse digit shapes and order. The full reader run used resizing, normalization and the alternating views described above. The trial configurations included additional options.
 
-**How did you tune the settings?** The [recipe screen](../notebooks/v4-06.ipynb) defined 20 candidates per model. It varied learning rates, detector size and freezing, and reader settings. The small runs used 30 items in eight batches with a 60-second training limit. Completed detector trials passed 0/40 crops under the joint overlap and coverage rule. There was no recorded reader trial result. The full runs used starting settings informed by previous experiments. The sweep did not identify an optimum.
+**How did you tune the settings?** The [recipe screen](../src/v4/3-training/v4-06.ipynb) defined 20 candidates per model. It varied learning rates, detector size and freezing, and reader settings. The small runs used 30 items in eight batches with a 60-second training limit. Completed detector trials passed 0/40 crops under the joint overlap and coverage rule. There was no recorded reader trial result. The full runs used starting settings informed by previous experiments. The sweep did not identify an optimum.
 
 **How did you check overfitting?** Reader training loss fell from about 0.0125 at epoch 7 to 0.0011 at epoch 16. Pooled validation exact match fell from 93.36% to 92.40%. This is a warning that lower training loss stopped translating into better validation results. The training callback saved earlier winners and stopped after neither metric improved for four epochs.
 
@@ -131,7 +131,7 @@ Of 7,275 training readings, 1,780 had alternate views. The sampler alternated ti
 | Explain early stopping | [Reader](../src/v4/3-training/train_reader.py) | `validation_summary`, `update_bests` and `on_train_epoch_end` |
 | Show a detector miss in scoring | [Full-photo scoring](../src/validation/compare.py) | `pipeline_predictions` and [`reading_record`](../src/v4/4-validation/evaluate.py) |
 | Explain why overlap can inflate results | [Shared audit](../src/validation/audit.py) | `pixel_exposure` and `reachable` |
-| Show reproducible results without retraining | [Validation walkthrough](../notebooks/v4-09.ipynb) and [comparison](../src/validation/review-comparison.ipynb) | Saved tables and read-only checks |
+| Show reproducible results without retraining | [Validation walkthrough](../src/v4/4-validation/v4-09.ipynb) and [comparison](../src/validation/review-comparison.ipynb) | Saved tables and read-only checks |
 
 For the local development machine, these PowerShell commands check the inventories and completed v4 run without fitting new models. Run them from the project root. They need the local data, checkpoints and Python environments described in the [setup guide](workflows.md).
 

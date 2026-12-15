@@ -1,6 +1,6 @@
 # V4 model validation
 
-Open the [validation walkthrough](../../../notebooks/v4-09.ipynb) for the scoring code, run controls and saved aggregate results.
+Open the [validation walkthrough](v4-09.ipynb) for the scoring code, run controls and saved aggregate results.
 
 From the Watt’s the Meter repository root, use the existing detector environment.
 

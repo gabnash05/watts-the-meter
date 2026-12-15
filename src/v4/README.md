@@ -6,21 +6,21 @@ Start with the [dataset audit notebook](0-data-exploration/meter-photo-audit.ipy
 
 ## Follow the training notebooks
 
-Start with the [environment and data prerequisites](../../notebooks/README.md). Run the photo audit above, then use the table in order. For steps 1–5 choose the individual commands in the notebooks or the single PowerShell command below. Skip the first two when reusing complete match evidence.
+Start with the [environment and data prerequisites](../README.md). Run the photo audit above, then use the table in order. For steps 1–5 choose the individual commands in the notebooks or the single PowerShell command below. Skip the first two when reusing complete match evidence.
 
 | Step | Notebook | What to inspect |
 | --- | --- | --- |
-| 1 | [Replay](../../notebooks/v4-01.ipynb) | Candidate retrieval and pixel evidence |
-| 2 | [Align](../../notebooks/v4-02.ipynb) | Orientation and geometric agreement |
-| 3 | [Widen](../../notebooks/v4-03.ipynb) | Margins and image boundaries |
-| 4 | [Consolidate](../../notebooks/v4-04.ipynb) | Box conversion, digit strings and splits |
-| 5 | [Audit](../../notebooks/v4-05.ipynb) | Inventory integrity and leakage checks |
-| 6 | [Screen recipes](../../notebooks/v4-06.ipynb) | Learning rates, frozen layers, sample sizes and limits |
-| 7 | [Train detector](../../notebooks/v4-07.ipynb) | YOLO labels, augmentation and validation history |
-| 8 | [Train reader](../../notebooks/v4-08.ipynb) | Crop alternation, patience and checkpoint selection |
-| 9 | [Validate](../../notebooks/v4-09.ipynb) | Full photos, annotated crops and detected crops |
+| 1 | [Replay](1-data-preparation/v4-01.ipynb) | Candidate retrieval and pixel evidence |
+| 2 | [Align](1-data-preparation/v4-02.ipynb) | Orientation and geometric agreement |
+| 3 | [Widen](1-data-preparation/v4-03.ipynb) | Margins and image boundaries |
+| 4 | [Consolidate](2-data-cleaning/v4-04.ipynb) | Box conversion, digit strings and splits |
+| 5 | [Audit](2-data-cleaning/v4-05.ipynb) | Inventory integrity and leakage checks |
+| 6 | [Screen recipes](3-training/v4-06.ipynb) | Learning rates, frozen layers, sample sizes and limits |
+| 7 | [Train detector](3-training/v4-07.ipynb) | YOLO labels, augmentation and validation history |
+| 8 | [Train reader](3-training/v4-08.ipynb) | Crop alternation, patience and checkpoint selection |
+| 9 | [Validate](4-validation/v4-09.ipynb) | Full photos, annotated crops and detected crops |
 
-Use the [shared benchmark](../../notebooks/compare.ipynb) for comparisons across versions. It applies additional exclusions to keep the evaluation photos common across models.
+Use the [shared benchmark](../validation/compare.ipynb) for comparisons across versions. It applies additional exclusions to keep the evaluation photos common across models.
 
 ## Wider Dryad reader crops
 

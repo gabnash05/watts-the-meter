@@ -4,11 +4,11 @@
 
 ## Source layout
 
-The versioned workflows live in [src/v1](../src/v1/), [src/v2](../src/v2/README.md), [src/v3](../src/v3/README.md) and [src/v4](../src/v4/README.md). The [shared validation benchmark](../src/validation/README.md) compares checkpoints across versions. Run commands from the repository root. Keep the local datasets and weights in `.local-data/`.
+The versioned workflows live in [src/v1](../src/v1), [src/v2](../src/v2/README.md), [src/v3](../src/v3/README.md) and [src/v4](../src/v4/README.md). The [shared validation benchmark](../src/validation/README.md) compares checkpoints across versions. Run commands from the repository root. Keep the local datasets and weights in `.local-data/`.
 
 ## Review the training pipeline
 
-Open the [step-by-step notebook guide](../notebooks/README.md) for setup, runnable examples and copies of the scripts from v1 through v4. For the current model, follow the [v4 workflow](../src/v4/README.md) from the photo audit through validation. The original command-line instructions remain available alongside the notebooks.
+Open the [step-by-step notebook guide](../src/README.md) for setup, runnable examples and copies of the scripts from v1 through v4. For the current model, follow the [v4 workflow](../src/v4/README.md) from the photo audit through validation. The original command-line instructions remain available alongside the notebooks.
 
 ## Run the application
 
