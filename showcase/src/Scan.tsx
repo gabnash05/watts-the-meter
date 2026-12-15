@@ -3,10 +3,64 @@ import { ChoiceField } from './Fields'
 import { message, readLiveFrame, type Source } from './api'
 import { Icon, Notice, Sheet, UtilitySwitch } from './ui'
 
-import { names, type Result, type TestPhoto, type Utility } from './domain'
+import { names, type Box, type Size, type Result, type TestPhoto, type Utility } from './domain'
 import type { ReactNode } from 'react'
 
 type LiveReading = { file: File; result: Result; stable: boolean }
+
+function LiveOverlay({ box, size, digits, stable }: {
+  box: Box; size: Size; digits: string | null; stable: boolean
+}) {
+  const layer = useRef<HTMLDivElement>(null)
+  const [[width, height], setFrame] = useState<Size>([0, 0])
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => {
+      setFrame([entry.contentRect.width, entry.contentRect.height])
+    })
+    observer.observe(layer.current!)
+    return () => observer.disconnect()
+  }, [])
+
+  // Match the video's object-fit: contain, including any letterboxing.
+  const scale = Math.min(width / size[0], height / size[1])
+  const left = (width - size[0] * scale) / 2 + box[0] * scale
+  const top = (height - size[1] * scale) / 2 + box[1] * scale
+  const boxWidth = (box[2] - box[0]) * scale
+  const boxHeight = (box[3] - box[1]) * scale
+  const center = left + boxWidth / 2
+  const above = top >= 38
+
+  return <div ref={layer} className={stable ? 'live-overlay stable' : 'live-overlay'} aria-hidden="true">
+    {scale > 0 && <>
+      <div className="live-box" style={{ left, top, width: boxWidth, height: boxHeight }} />
+      {digits && <strong className="live-label" style={{
+        left: center,
+        top: above ? top - 5 : Math.min(top + boxHeight + 5, height - 33),
+        transform: `translate(clamp(${5 - center}px, -50%, calc(${width - center - 5}px - 100%)), ${above ? '-100%' : '0%'})`,
+      }}>{digits}{stable && <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+        <path d="m3 8 3 3 7-7" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>}</strong>}
+    </>}
+  </div>
+}
+
+// Decode the selected JPEG once, so Review uses the frame that produced the digits.
+async function liveCrop(file: File, [left, top, right, bottom]: Box) {
+  const image = new Image()
+  image.src = URL.createObjectURL(file)
+  try {
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = right - left
+    canvas.height = bottom - top
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('Crop preview unavailable.')
+    context.drawImage(image, -left, -top)
+    return canvas.toDataURL('image/png')
+  } finally {
+    URL.revokeObjectURL(image.src)
+  }
+}
 
 function testPhotoLabel(photo: TestPhoto) {
   const type = photo.utility === 'electricity' && photo.displayType
@@ -53,19 +107,22 @@ export function Scan({ ready, busy, preview, utility, onUtility, location, onRea
 
     async function sample() {
       const view = video.current
+      let delay = 50
       try {
         if (!context) throw new Error('Canvas unavailable')
         if (document.hidden || !view || view.readyState < 2 || !view.videoWidth || !view.videoHeight) {
+          delay = 500
           previousDigits = null
           setReading(undefined)
           return
         }
-        const ratio = Math.min(1, 1600 / Math.max(view.videoWidth, view.videoHeight))
+        const ratio = Math.min(1, 1280 / Math.max(view.videoWidth, view.videoHeight))
         canvas.width = Math.round(view.videoWidth * ratio)
         canvas.height = Math.round(view.videoHeight * ratio)
         context.drawImage(view, 0, 0, canvas.width, canvas.height)
         const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.86))
-        if (!blob || controller.signal.aborted) return
+        if (controller.signal.aborted || document.hidden) return
+        if (!blob) throw new Error('Couldn’t encode camera frame.')
         const file = new File([blob], 'live-meter.jpg', { type: 'image/jpeg' })
         const result = await readLiveFrame(file, utility, controller.signal)
         if (controller.signal.aborted || document.hidden) return
@@ -77,9 +134,10 @@ export function Scan({ ready, busy, preview, utility, onUtility, location, onRea
         if (controller.signal.aborted) return
         previousDigits = null
         setReading(undefined)
+        delay = 850
         setLiveError(message(problem))
       } finally {
-        if (!controller.signal.aborted) timer = setTimeout(sample, 850)
+        if (!controller.signal.aborted) timer = setTimeout(sample, delay)
       }
     }
     function clearHiddenReading() {
@@ -99,10 +157,19 @@ export function Scan({ ready, busy, preview, utility, onUtility, location, onRea
     setCamera(false); setLive(false); setReading(undefined); setLiveError('')
   }
 
-  function openReview() {
-    if (!reading?.result.digits) return
+  async function openReview() {
+    if (!reading?.result.digits || !reading.result.box) return
+    const { file, result } = reading
     closeCamera()
-    onReviewLive(reading.file, reading.result)
+    setStarting(true)
+    try {
+      const crop = result.crop ?? await liveCrop(file, reading.result.box)
+      if (active.current) onReviewLive(file, { ...result, crop })
+    } catch {
+      if (active.current) setError('Couldn’t prepare the crop. Please scan again.')
+    } finally {
+      if (active.current) setStarting(false)
+    }
   }
 
   async function startCamera(liveMode: boolean) {
@@ -167,11 +234,7 @@ export function Scan({ ready, busy, preview, utility, onUtility, location, onRea
         {!camera && <div className="viewfinder-idle" aria-hidden="true"><span className="idle-register">{Array.from({ length: 6 }, (_, i) => <i key={i}>–</i>)}</span></div>}
         {preview && !camera && <img className="scan-photo-preview" src={preview} alt="Selected meter" />}
         {!live && <div className="brackets" aria-hidden="true"><i /><i /><i /><i /></div>}
-        {live && box && size && <svg className="live-box" aria-hidden="true" viewBox={'0 0 ' + size.join(' ')}
-          preserveAspectRatio="xMidYMid meet">
-          <rect x={box[0]} y={box[1]} width={box[2] - box[0]} height={box[3] - box[1]}
-            vectorEffect="non-scaling-stroke" className={reading?.stable ? 'stable' : undefined}/>
-        </svg>}
+        {live && box && size && <LiveOverlay box={box} size={size} digits={digits ?? null} stable={!!reading?.stable} />}
         {busy && <div className="busy-panel scan-progress" role="status">Reading meter…</div>}
       </div>
       {camera && live && <div className="live-reading-strip">

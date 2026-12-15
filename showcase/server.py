@@ -218,7 +218,7 @@ class Pipeline:
             crop.save(path, compress_level=1)
             return worker.explain(path, digits, position)
 
-    def read(self, data, crop_box=None, utility=None, include_photo=True, mode="read", timings=None):
+    def read(self, data, crop_box=None, utility=None, include_photo=True, mode="read", timings=None, *, include_crop=True):
         started = time.perf_counter()
         timings = {} if timings is None else timings
         photo = load_photo(data)
@@ -272,7 +272,7 @@ class Pipeline:
         seconds = time.perf_counter() - started
         phase = time.perf_counter()
         result = {"digits": digits, "box": box, "size": photo.size,
-                  "crop": preview(crop) if crop is not None else None, "seconds": seconds,
+                  "crop": preview(crop) if include_crop and crop is not None else None, "seconds": seconds,
                   "confidence": recognition.get("score") if digits else None,
                   "digitScores": recognition.get("digitScores") if digits else None,
                   "readerModel": self.active.get("reader") if digits else None,
@@ -412,7 +412,10 @@ class Handler(BaseHTTPRequestHandler):
                         return self.reply(410, {"error": "Photo expired."})
                 live_frame = is_upload and params.get("preview") == ["live"] and not photo_id
                 include_photo = is_sample or (is_upload and not photo_id and params.get("preview") not in (["local"], ["live"]))
-                result = app.read(data, crop, utility, include_photo, mode, self.timings)
+                # Older clients still expect a crop on every live response.
+                skip_crop = live_frame and params.get("cropPreview") == ["0"]
+                result = app.read(data, crop, utility, include_photo, mode, self.timings,
+                                  include_crop=not skip_crop)
                 if is_upload and not live_frame:
                     result["photoId"] = photo_id or app.remember_photo(data)
                 code, payload = 200, result
@@ -453,7 +456,9 @@ if __name__ == "__main__":
     if args.cert:
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         tls.load_cert_chain(args.cert, args.key)
-        server.socket = tls.wrap_socket(server.socket, server_side=True)
+        # Let each request thread handle its own TLS handshake and idle timeout.
+        Handler.timeout = 30
+        server.socket = tls.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
 
     def start():
         with app.lock:

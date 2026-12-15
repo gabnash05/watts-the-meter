@@ -127,7 +127,7 @@ export async function readPhoto(source: Source, utility: Utility, box?: Box, pho
 }
 
 export function readLiveFrame(file: File, utility: Utility, signal: AbortSignal) {
-  const query = new URLSearchParams({ utility, preview: 'live' })
+  const query = new URLSearchParams({ utility, preview: 'live', cropPreview: '0' })
   return api<Result>('/api/read?' + query, { method: 'POST', body: file, signal })
 }
 

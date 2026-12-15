@@ -69,7 +69,8 @@
   }
   .estimate .tracker-number { overflow: hidden; }
   .drum-face b span { display: block; animation: appear 100ms ease-out; }
-  .live-box rect { transition: stroke 160ms, stroke-width 160ms; }
+  .live-box { transition: border-color 160ms; }
+  .live-label { transition: background-color 160ms; }
   .tracker-plot .chart { animation: draw-usage 350ms var(--settle); }
   .chart .monthly-bar { animation: appear 170ms ease-out; }
 

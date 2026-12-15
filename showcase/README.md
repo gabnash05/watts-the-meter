@@ -43,7 +43,9 @@ Open the laptop’s LAN address on port 8765. On phones, **Take photo** opens th
 
 ## Live scan
 
-At localhost or a trusted HTTPS address, **Live scan** opens the camera and checks one frame at a time. The latest detected box sits over the video and the predicted digits appear below it. Two consecutive matching reads show **Reading stable**. The camera keeps running until you select **Review reading**. Review uses the exact frame that produced the displayed prediction. Preview frames are not added to the server photo cache.
+At localhost or a trusted HTTPS address, **Live scan** opens the camera and checks one frame at a time. An amber label shows the digits above the register box, moving below when there is no space above. The label and box turn green with a checkmark once the digits stabilize. The camera sends a JPEG up to 1280 pixels on the long edge. Live scan waits 50 ms after each successful response before capturing another frame, keeping one request in flight. Review builds the crop locally from the selected frame. Two consecutive matching reads show **Reading stable**. The camera keeps running until you select **Review reading**. Review uses the exact frame that produced the displayed prediction. Preview frames are not added to the server photo cache.
+
+The PARSeq reader defaults to CPU. On a CUDA-enabled installation with enough free GPU memory, set `$env:METER_PARSEQ_DEVICE = 'cuda'` in PowerShell before starting the server to run both stages on the GPU. Set it to `'cpu'` before starting if GPU memory is limited.
 
 For a phone on the laptop hotspot, use a PEM certificate and private key matching the hotspot address or hostname, and trusted by the phone:
 
