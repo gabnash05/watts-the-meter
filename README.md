@@ -6,6 +6,8 @@ Mindanao State University – Iligan Institute of Technology
 
 Kim Gabriel Nasayao · December 2026
 
+[Presentation](https://youtu.be/-qBJC8Y9eIY) · [Slides](https://drive.google.com/file/d/1h_2l14wyUIWYjv5zQ6mQe8RD_snCRgWE/view?usp=sharing) · [Demo](https://youtu.be/grwy84yJbNY)
+
 [Download trained weights](https://github.com/gabnash05/nasayao-csc173-repository/releases/download/watts-v4/watts-v4-weights.zip) · [Download matching source](https://github.com/gabnash05/nasayao-csc173-repository/releases/download/watts-v4/watts-source.zip) · [Verify downloads](https://github.com/gabnash05/nasayao-csc173-repository/releases/download/watts-v4/SHA256SUMS.txt) · [Run the app](showcase/README.md)
 
 [Computer vision defense guide](docs/defense.md) · [Training notebooks](src/README.md) · [Compare models](src/validation/review-comparison.ipynb) · [Setup and source guide](docs/workflows.md)
@@ -164,6 +166,8 @@ These test results apply to the earlier water-specific models. The different ima
 | The reader preserved both leading zeros and matched all six digits. | The reader transcribed the final 8 as 6. One substitution makes the complete reading incorrect. |
 
 ## Demonstration
+
+[Presentation](https://youtu.be/-qBJC8Y9eIY) · [Slides](https://drive.google.com/file/d/1h_2l14wyUIWYjv5zQ6mQe8RD_snCRgWE/view?usp=sharing)
 
 [Watch the project demonstration on YouTube](https://youtu.be/grwy84yJbNY).
 
